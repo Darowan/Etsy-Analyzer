@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Etsy Sales Dashboard — CSV Upload (Plotly)</title>
+  <script id="plotly-cdn" src="https://cdn.plot.ly/plotly-latest.min.js" defer></script>
+  <style>
+    :root{
+      --bg:#0b0f14; --panel:#111823; --ink:#d6e2f0; --muted:#8aa0b2; --accent:#4fd1c5;
+      --card:#0f1722; --border:#1f2a37; --warn:#f59e0b; --err:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji"}
+    header{padding:20px 16px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#0f1722, #0b0f14)}
+    h1{margin:0;font-size:20px}
+    .wrap{max-width:1280px;margin:0 auto;padding:16px}
+
+    /* Centered uploader */
+    .uploader{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;margin:12px 0 8px;text-align:center}
+    .uploader-title{color:var(--ink);font-weight:800;letter-spacing:.02em}
+    .btn-file{appearance:none;-webkit-appearance:none;background:linear-gradient(135deg,#4fd1c5,#22c1b1);color:#041014;border:0;border-radius:14px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(79,209,197,.25);transition:transform .06s ease, box-shadow .2s ease}
+    .btn-file:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(79,209,197,.35)}
+    .btn-file:active{transform:translateY(0)}
+    .btn-file:focus-visible{outline:2px solid #22c1b1;outline-offset:2px}
+    .file-meta{color:var(--muted);font-size:12px}
+    input[type=file]{display:none}
+
+    .kpis{display:grid;grid-template-columns:repeat(4, minmax(0,1fr));gap:12px;margin:12px 0 18px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px}
+    .k{color:var(--muted);font-size:12px}
+    .v{font-size:22px;font-weight:700;margin-top:6px}
+
+    /* 2-col grid with areas: monthly | weekday ; table | pies */
+    .grid{display:grid;gap:14px;grid-template-columns:1fr 1fr;grid-template-areas:
+      "monthly weekday"
+      "topProducts pies";
+    }
+    .plot{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:8px}
+    #monthlyWrap{grid-area:monthly}
+    #weekdayWrap{grid-area:weekday}
+    #topProducts{grid-area:topProducts}
+    #pieStack{grid-area:pies}
+    .plot-title{font-weight:700;margin:8px 8px 10px 8px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px}
+    @media (max-width: 1100px){ .grid{grid-template-columns:1fr;grid-template-areas:
+      "monthly" "weekday" "topProducts" "pies"; } .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+    /* Top Products table */
+    .table-wrap{padding:8px 8px 4px}
+    table.tbl{width:100%;border-collapse:collapse}
+    .tbl th,.tbl td{padding:10px 12px;border-bottom:1px solid var(--border)}
+    .tbl th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer}
+    .tbl td:first-child, .tbl th:first-child{text-align:left}
+    .tbl td:nth-child(2), .tbl td:nth-child(3), .tbl th:nth-child(2), .tbl th:nth-child(3){text-align:right}
+    .tbl tbody tr:hover{background:#0f1722}
+    .sort-cue{opacity:.7;font-size:10px;margin-left:6px}
+
+    /* widen amount/qty cols so values stay on one line */
+    .tbl col.col-amount{width:160px}
+    .tbl col.col-qty{width:120px}
+    .tbl th:nth-child(2), .tbl td:nth-child(2),
+    .tbl th:nth-child(3), .tbl td:nth-child(3){white-space:nowrap}
+
+    /* Subset toggle (Top/Bottom) */
+    .radio-group{display:inline-flex;gap:12px;align-items:center}
+    .radio-group label{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);background:#0f1722;border:1px solid var(--border);padding:6px 10px;border-radius:10px;cursor:pointer}
+    .radio-group input[type=radio]{accent-color:var(--accent)}
+
+    /* Stacked pies under weekday */
+    #pieStack{display:flex;flex-direction:column;gap:12px}
+    .piePane{min-height:160px;background:transparent}
+    .piePane .plot-title{margin-bottom:4px}
+    #pieStack .piePane{display:flex;flex-direction:column;flex:1 1 0}
+    #pieStack .piePane .pie{flex:1 1 0}
+    .pie{height:auto;min-height:160px;border:1px solid var(--border);border-radius:12px;padding:12px}
+    .pie .js-plotly-plot, .pie{overflow:visible}
+
+    /* Modern select */
+    .select-modern{appearance:none;-webkit-appearance:none;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:12px;padding:8px 34px 8px 12px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);
+      background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M6 8l4 4 4-4" stroke="%238aa0b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+      background-repeat:no-repeat;background-position:right 10px center}
+    .select-modern:focus{outline:2px solid var(--accent);outline-offset:2px}
+
+    /* Status */
+    .status{margin-top:8px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Etsy Sales Dashboard — CSV Upload</h1>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="uploader">
+      <div class="uploader-title">Upload Etsy sales CSV file</div>
+      <input id="fileInput" type="file" accept=".csv,text/csv" />
+      <label class="btn-file" for="fileInput">Choose file</label>
+      <div class="file-meta" id="fileMeta">No file chosen</div>
+    </div>
+    <div id="status" class="status" role="status">Waiting for data…</div>
+
+    <div class="kpis" id="kpis" hidden>
+      <div class="card"><div class="k">Total Orders</div><div class="v" id="k_orders">–</div></div>
+      <div class="card"><div class="k">Units Sold</div><div class="v" id="k_units">–</div></div>
+      <div class="card"><div class="k">Item Revenue (gross)</div><div class="v" id="k_gross">–</div></div>
+      <div class="card"><div class="k">Revenue (minus shipping and discount)</div><div class="v" id="k_revenue">–</div></div>
+      <div class="card"><div class="k">Average Order Value (AOV)</div><div class="v" id="k_aov">–</div></div>
+      <div class="card"><div class="k">Units per Order</div><div class="v" id="k_upo">–</div></div>
+      <div class="card"><div class="k">Avg Monthly Item Revenue (gross)</div><div class="v" id="k_avg_gross_month">–</div></div>
+      <div class="card"><div class="k">Avg Monthly Revenue (minus shipping and discount)</div><div class="v" id="k_avg_rev_month">–</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="plot" id="monthlyWrap"><div id="monthly" style="height:360px"></div></div>
+      <div class="plot" id="weekdayWrap"><div id="weekday" style="height:360px"></div></div>
+
+      <!-- Table directly under Monthly (left column) -->
+      <div class="plot" id="topProducts">
+        <div class="plot-title">
+          Products <span class="k" style="font-weight:400;color:var(--muted)">(Sort by Name, Amount, Qty)</span>
+          <div class="radio-group" role="radiogroup" aria-label="Products subset">
+            <label><input type="radio" name="subset" value="top" checked> Top 10</label>
+            <label><input type="radio" name="subset" value="bottom"> Bottom 10</label>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl" aria-label="Products Table">
+            <colgroup>
+              <col class="col-name" />
+              <col class="col-amount" />
+              <col class="col-qty" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th id="th-name">Name <span class="sort-cue" id="cue-name"></span></th>
+                <th id="th-amount">Amount $ <span class="sort-cue" id="cue-amount"></span></th>
+                <th id="th-qty">Qty # <span class="sort-cue" id="cue-qty"></span></th>
+              </tr>
+            </thead>
+            <tbody id="topProductsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pies directly under Weekday (right column) -->
+      <div class="plot" id="pieStack">
+        <div class="piePane">
+          <div class="plot-title">Regions — by Units</div>
+          <div id="regionsUnits" class="pie"></div>
+        </div>
+        <div class="piePane">
+          <div class="plot-title">Regions — by Amount</div>
+          <div id="regionsAmount" class="pie"></div>
+        </div>
+        <div class="piePane">
+          <div class="plot-title">
+            States/Provinces by Country
+            <label style="margin-left:auto;display:inline-flex;align-items:center;gap:8px">
+              <span class="k" style="color:var(--muted)">Country</span>
+              <select id="countrySelect" class="select-modern" aria-label="Select country for subregion pie"></select>
+            </label>
+          </div>
+          <div id="subregions" class="pie"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // ---------- Plotly loader with fallbacks ----------
+  const PLOTLY_SOURCES = [
+    'https://cdn.plot.ly/plotly-latest.min.js',
+    'https://cdn.jsdelivr.net/npm/plotly.js-dist@2.30.0/plotly.min.js',
+    'https://unpkg.com/plotly.js-dist@2.30.0/plotly.min.js'
+  ];
+  function loadScript(src, timeout=12000){
+    return new Promise((resolve, reject)=>{
+      const s = document.createElement('script');
+      s.src = src; s.async = true; s.crossOrigin = 'anonymous';
+      const t = setTimeout(()=>{ s.remove(); reject(new Error('Timeout loading '+src)); }, timeout);
+      s.onload = ()=>{ clearTimeout(t); resolve(); };
+      s.onerror = ()=>{ clearTimeout(t); reject(new Error('Failed to load '+src)); };
+      document.head.appendChild(s);
+    });
+  }
+  async function ensurePlotly(){
+    if (window.Plotly) return;
+    const status = document.getElementById('status');
+    status.textContent = 'Loading Plotly…';
+    for (const src of PLOTLY_SOURCES){
+      try { await loadScript(src, 12000); if (window.Plotly) { status.textContent = 'Plotly loaded'; return; } }
+      catch(e){ /* try next */ }
+    }
+    const msg = 'Plotly failed to load from all CDNs. Check network or script blocking.';
+    status.classList.add('err');
+    status.textContent = msg;
+    throw new Error(msg);
+  }
+
+  // ---------- Utilities ----------
+  const fmt = (n) => (isFinite(n) ? n.toLocaleString(undefined,{maximumFractionDigits:2}) : '–');
+  const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const weekdayOrder = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  const ensureArray = (x)=> Array.isArray(x) ? x : (x ? [x] : []);
+
+  // ---- Currency detection & formatting ----
+  const CURRENCY_SYMBOLS = { USD:'$', CAD:'C$', AUD:'A$', NZD:'NZ$', SGD:'S$', HKD:'HK$', GBP:'£', EUR:'€', JPY:'¥', CNY:'¥', INR:'₹', NGN:'₦', KRW:'₩', VND:'₫', RUB:'₽', TRY:'₺', ILS:'₪', THB:'฿', PHP:'₱', BRL:'R$', ZAR:'R', CHF:'CHF', SEK:'kr', NOK:'kr', DKK:'kr', PLN:'zł', MXN:'$' };
+  function codeToSymbol(code){ if (!code) return '$'; const up = String(code).trim().toUpperCase(); return CURRENCY_SYMBOLS[up] || up; }
+  function sniffSymbolFromAmount(val){ if (!val) return null; const s = String(val); const patterns = ['C$','A$','NZ$','S$','HK$','R$','CHF','kr','£','€','¥','₹','₦','₩','₫','₽','₺','₪','₱','฿']; for (const p of patterns){ if (s.includes(p)) return p; } const m = s.match(/[£€¥₹₦₩₫₽₺₪₱฿]/); if (m) return m[0]; if (/\$/.test(s)) return '$'; return null; }
+  function guessCurrency(rows, m){
+    const codeKeys = ["Currency","Order Currency","currency","currency_code","ISO Currency Code","Currency Code"];
+    const codes = new Map(); const syms = new Map();
+    const MAX = Math.min(rows.length, 500);
+    for (let i=0;i<MAX;i++){
+      const r = rows[i] || {};
+      for (const k of Object.keys(r)){
+        if (codeKeys.includes(k)){ const v = String(r[k]||'').trim(); if (v){ codes.set(v,(codes.get(v)||0)+1); } }
+      }
+      const amountCandidates = [];
+      if (m && m.totalKey && r[m.totalKey]!=null) amountCandidates.push(r[m.totalKey]);
+      if (m && m.priceKey && r[m.priceKey]!=null) amountCandidates.push(r[m.priceKey]);
+      for (const v of amountCandidates){ const sym = sniffSymbolFromAmount(v); if (sym){ syms.set(sym,(syms.get(sym)||0)+1); } }
+    }
+    if (codes.size){ const top = [...codes.entries()].sort((a,b)=>b[1]-a[1])[0][0]; return {code: top.toUpperCase(), symbol: codeToSymbol(top)}; }
+    if (syms.size){ const topSym = [...syms.entries()].sort((a,b)=>b[1]-a[1])[0][0]; let code = Object.keys(CURRENCY_SYMBOLS).find(k=>CURRENCY_SYMBOLS[k]===topSym) || (topSym==='$'?'USD':topSym); return {code, symbol: topSym}; }
+    return {code:'USD', symbol:'$'};
+  }
+  const money = (n)=>{ const sym = (state && state.currency && state.currency.symbol) ? state.currency.symbol : '$'; return (isFinite(n) ? `${sym}${n.toLocaleString(undefined,{maximumFractionDigits:2})}` : '–'); };
+
+  function toNum(x){
+    if (x==null || x==='') return 0;
+    if (typeof x === 'number' && isFinite(x)) return x;
+    let s = String(x).trim();
+    let neg = false; if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1,-1); }
+    const hasComma = /,/.test(s), hasDot = /\./.test(s);
+    if (hasComma && !hasDot) s = s.replace(/,/g,'.');
+    s = s.replace(/[^0-9.+-]/g,'');
+    if (hasComma && hasDot) s = s.replace(/,/g,'');
+    let n = parseFloat(s);
+    if (!isFinite(n)) n = 0;
+    return neg ? -n : n;
+  }
+  function parseDate(x){
+    if (!x) return null;
+    let d = new Date(x);
+    if (!isNaN(d)) return d;
+    const m = String(x).match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})(.*)$/);
+    if (m){
+      const [_, a,b,c,rest] = m; // eslint-disable-line
+      const ddmmyyyy = new Date(`${c.length===2?('20'+c):c}-${b.padStart(2,'0')}-${a.padStart(2,'0')}${rest||''}`);
+      if (!isNaN(ddmmyyyy)) return ddmmyyyy;
+    }
+    return null;
+  }
+  function getFirstKey(obj, candidates){
+    const keys = Object.keys(obj).map(k=>[k,k.toLowerCase()]);
+    for(const want of candidates){
+      const w = want.toLowerCase();
+      for(const [orig,low] of keys){ if(low===w) return orig; }
+    }
+    for(const want of candidates){
+      const w = want.toLowerCase();
+      for(const [orig,low] of keys){ if(low.includes(w)) return orig; }
+    }
+    return null;
+  }
+
+  function canonicalCountry(name){
+    if (!name) return 'Unknown';
+    const up = String(name).trim().toUpperCase();
+    const map = { 'US':'United States','USA':'United States','UNITED STATES OF AMERICA':'United States', 'UK':'United Kingdom','U.K.':'United Kingdom','GREAT BRITAIN':'United Kingdom', 'UAE':'United Arab Emirates' };
+    if (map[up]) return map[up];
+    const parts = String(name).trim().toLowerCase().split(' ').filter(Boolean);
+    for (let i=0;i<parts.length;i++){ parts[i] = parts[i].charAt(0).toUpperCase() + parts[i].slice(1); }
+    return parts.join(' ');
+  }
+
+  // ---------- CSV Parser ----------
+  function detectDelimiter(sample){
+    const first = sample.split(/\r?\n/).find(l=>l.trim().length>0) || '';
+    const candidates = [',','\t',';','|'];
+    let best = ',', bestCount = 0;
+    for (const d of candidates){
+      const c = first.split(d).length;
+      if (c > bestCount){ best = d; bestCount = c; }
+    }
+    return best;
+  }
+  function parseCSV(text){
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    const delim = detectDelimiter(text);
+    const rows = [];
+    let i=0, cur='', inQ=false, row=[];
+    const push = ()=>{ row.push(cur); cur=''; };
+    const pushRow = ()=>{ rows.push(row); row=[]; };
+    while(i < text.length){
+      const ch = text[i++];
+      if (inQ){
+        if (ch==='"'){
+          if (text[i]==='"'){ cur+='"'; i++; }
+          else { inQ=false; }
+        } else { cur+=ch; }
+      } else {
+        if (ch==='"'){ inQ=true; }
+        else if (ch===delim){ push(); }
+        else if (ch==='\n'){ push(); pushRow(); }
+        else if (ch==='\r'){ /* ignore */ }
+        else { cur+=ch; }
+      }
+    }
+    if (cur.length>0 || row.length>0){ push(); pushRow(); }
+    while(rows.length && rows[rows.length-1].every(x=>String(x).trim()==='')) rows.pop();
+    if (!rows.length) return [];
+    const headers = rows.shift().map(h=>String(h).trim());
+    return rows.map(r=>{ const o={}; headers.forEach((h,idx)=>{ o[h]=r[idx]; }); return o; });
+  }
+
+  // ---------- Normalization ----------
+  function normalize(raw){
+    const rows = []; const arr = ensureArray(raw);
+    for(const rec of arr){ if(rec && Array.isArray(rec.line_items)){ for(const li of rec.line_items){ rows.push({...li, _order: rec}); } } else { rows.push(rec); } }
+    return rows;
+  }
+
+  function deriveMap(rows){
+    if(!rows.length) return {};
+    const probe = rows.find(r=>r && Object.keys(r).length) || rows[0];
+    const candidates = (xs)=> xs.concat(xs.map(x=>x.toLowerCase()));
+    const dateKey    = getFirstKey(probe, candidates(["Sale Date","sale_date","created_at","create_time","date","order_date","created_timestamp"]));
+    const titleKey   = getFirstKey(probe, candidates(["Title","Item Name","title","listing_title","item_title","product_title","name","listing","product"]));
+    const qtyKey     = getFirstKey(probe, candidates(["Quantity","quantity","qty","amount"]));
+    const totalKey   = getFirstKey(probe, candidates(["Item Total","item_total","line_item_total","total","gross","subtotal"]));
+    const priceKey   = getFirstKey(probe, candidates(["Price","price","unit_price","item_price"]));
+    const shipKey    = getFirstKey(probe, candidates(["Shipping","Order Shipping","shipping","order_shipping","shipping_price","shipping_charged","total_shipping","shipping_cost"]));
+    const discKey    = getFirstKey(probe, candidates(["Discount","discount","discount_amount","coupon_discount"]));
+    const taxKey     = getFirstKey(probe, candidates(["Sales Tax","order_sales_tax","tax","sales_tax","vat"]));
+    const regionKey  = getFirstKey(probe, candidates(["Ship Country","Buyer Country","ship_country","destination_country","buyer_country","country"]));
+    const subregKey  = getFirstKey(probe, candidates(["Ship State/Province","State/Province/Region","Ship State","State/Province","State","Province","Region","County","ship_state","ship_province","ship_region"]));
+    const orderKey   = getFirstKey(probe, candidates(["Order ID","Receipt ID","order_id","receipt_id","order_number","order"]));
+    return {dateKey,titleKey,qtyKey,totalKey,priceKey,shipKey,discKey,taxKey,regionKey,subregKey,orderKey};
+  }
+
+  function cook(rows, m){
+    const items = [];
+    for(const r of rows){
+      const dRaw = m.dateKey && r[m.dateKey]!==undefined ? r[m.dateKey] : (r._order && m.dateKey && r._order[m.dateKey]);
+      const d = parseDate(dRaw); if(!d) continue;
+      const title = (m.titleKey && r[m.titleKey]) || (r.sku || r.SKU || "Unknown");
+      const qty = toNum((m.qtyKey && r[m.qtyKey]) ?? 1) || 1;
+      let itemTotal = m.totalKey ? toNum(r[m.totalKey]) : 0;
+      if(!itemTotal && m.priceKey){ itemTotal = toNum(r[m.priceKey]) * qty; }
+      const lineShip = m.shipKey ? toNum(r[m.shipKey]) : 0;
+      const orderShip = (r._order && m.shipKey) ? toNum(r._order[m.shipKey]) : 0;
+      const lineDisc = m.discKey ? Math.abs(toNum(r[m.discKey])) : 0;
+      const orderDisc = (r._order && m.discKey) ? Math.abs(toNum(r._order[m.discKey])) : 0;
+      const country = (m.regionKey && (r[m.regionKey] || (r._order && r._order[m.regionKey]))) || "Unknown";
+      const subregion = (m.subregKey && (r[m.subregKey] || (r._order && r._order[m.subregKey]))) || "Unknown";
+      const orderId = (m.orderKey && (r[m.orderKey] || (r._order && r._order[m.orderKey]))) || `${d.toISOString()}|${title}|${itemTotal}`;
+      items.push({date:d, title, qty, itemTotal, lineShip, orderShip, lineDisc, orderDisc, country, subregion, orderId});
+    }
+    return items;
+  }
+
+  function allocate(items){
+    const byOrder = new Map();
+    for(const it of items){ const arr = byOrder.get(it.orderId) || []; arr.push(it); byOrder.set(it.orderId, arr); }
+    for(const [orderId, arr] of byOrder.entries()){
+      const sumItems = arr.reduce((s,x)=>s + Math.max(0,x.itemTotal), 0);
+      const sumQty   = arr.reduce((s,x)=>s + Math.max(1,x.qty), 0);
+      const orderShip = Math.max(...arr.map(x=>x.orderShip||0), 0);
+      const orderDisc = Math.max(...arr.map(x=>x.orderDisc||0), 0);
+      const lineShipSum = arr.reduce((s,x)=>s + (x.lineShip||0), 0);
+      const lineDiscSum = arr.reduce((s,x)=>s + (x.lineDisc||0), 0);
+      const shipRema = Math.max(0, orderShip - lineShipSum);
+      const discRema = Math.max(0, orderDisc - lineDiscSum);
+      for(const x of arr){
+        const w = sumItems>0 ? (Math.max(0,x.itemTotal)/sumItems) : (Math.max(1,x.qty)/sumQty);
+        x.shipEff = (x.lineShip||0) + shipRema * w;
+        x.discEff = (x.lineDisc||0) + discRema * w;
+        x.item = x.itemTotal;
+        x.net  = x.itemTotal + x.shipEff - x.discEff;
+      }
+    }
+    return items;
+  }
+
+  function agg(items, metricKey){
+    const valueOf = (x)=> (metricKey==='net' ? x.net : x.item);
+
+    const orders = new Set(items.map(x=>x.orderId));
+    const totalUnits = items.reduce((s,x)=>s+x.qty,0);
+    const grossItems = items.reduce((s,x)=>s+x.item,0);
+    const revenue = items.reduce((s,x)=>s+x.net,0);
+    const aov = orders.size ? revenue/orders.size : 0;
+    const upo = orders.size ? totalUnits/orders.size : 0;
+
+    // Monthly aggregations for three flavors: chart metric, item gross, and net
+    const byMonthMetric = new Map();
+    const byMonthItem   = new Map();
+    const byMonthNet    = new Map();
+    for(const x of items){
+      const k = `${x.date.getFullYear()}-${x.date.getMonth()+1}`;
+      const name = monthNames[x.date.getMonth()];
+      const mCur = byMonthMetric.get(k) || {name, value:0}; mCur.value += valueOf(x); byMonthMetric.set(k,mCur);
+      const iCur = byMonthItem.get(k)   || {name, value:0}; iCur.value += x.item; byMonthItem.set(k,iCur);
+      const nCur = byMonthNet.get(k)    || {name, value:0}; nCur.value += x.net;  byMonthNet.set(k,nCur);
+    }
+    const sortMonth = (a,b)=>{ const [ay,am] = a[0].split('-').map(Number); const [by,bm] = b[0].split('-').map(Number); return ay!==by ? ay-by : am-bm; };
+    const monthly      = [...byMonthMetric.entries()].sort(sortMonth).map(([,o])=>o);
+    const monthlyItem  = [...byMonthItem.entries()].sort(sortMonth).map(([,o])=>o);
+    const monthlyNet   = [...byMonthNet.entries()].sort(sortMonth).map(([,o])=>o);
+
+    const avgMonthlyItem = monthlyItem.length ? monthlyItem.reduce((s,d)=>s+d.value,0)/monthlyItem.length : 0;
+    const avgMonthlyNet  = monthlyNet.length  ? monthlyNet.reduce((s,d)=>s+d.value,0)/monthlyNet.length   : 0;
+
+    // Weekday
+    const byWeekday = new Map();
+    for(const x of items){
+      const wd = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][x.date.getDay()];
+      const cur = byWeekday.get(wd) || 0; byWeekday.set(wd, cur + valueOf(x));
+    }
+    const weekday = weekdayOrder.map(w=>({name:w, value: byWeekday.get(w)||0}));
+
+    // Products
+    const prod = new Map();
+    for(const x of items){
+      const cur = prod.get(x.title) || {rev:0, units:0};
+      cur.rev += valueOf(x); cur.units += x.qty; prod.set(x.title,cur);
+    }
+    const productsSorted = [...prod.entries()].map(([title,v])=>({title, ...v}))
+      .sort((a,b)=>b.rev-a.rev);
+
+    // Regions
+    const countriesAmount = new Map();
+    const countriesUnits  = new Map();
+    const statesByCountry = new Map();
+    for(const x of items){
+      const c = canonicalCountry(x.country || 'Unknown');
+      const s = x.subregion || 'Unknown';
+      countriesAmount.set(c, (countriesAmount.get(c)||0) + x.net);
+      countriesUnits.set(c,  (countriesUnits.get(c)||0)  + x.qty);
+      const m = statesByCountry.get(c) || new Map();
+      m.set(s, (m.get(s)||0) + x.net);
+      statesByCountry.set(c, m);
+    }
+    const regionsAmount = [...countriesAmount.entries()].map(([region,value])=>({region,value}))
+      .sort((a,b)=>b.value-a.value).slice(0,10);
+    const regionsUnitsArr = [...countriesUnits.entries()].map(([region,value])=>({region,value}))
+      .sort((a,b)=>b.value-a.value).slice(0,10);
+
+    return {orders: orders.size, totalUnits, grossItems, revenue, aov, upo,
+            monthly, monthlyItem, monthlyNet, avgMonthlyItem, avgMonthlyNet,
+            weekday, productsSorted, regionsAmount, regionsUnitsArr, statesByCountry};
+  }
+
+  // ----- Top/Bottom Products table (sortable) -----
+  const tableSortState = { key:'amount', dir:'desc' };
+  const tableSubsetState = { mode:'top' }; // 'top' | 'bottom'
+
+  function selectSubset(products){
+    if (!products || !products.length) return [];
+    if (tableSubsetState.mode==='bottom') return products.slice(-10); // bottom 10 by revenue
+    return products.slice(0,10); // top 10 by revenue
+  }
+
+  function renderTopProductsTable(rows){
+    const body = document.getElementById('topProductsBody');
+    if (!body) return;
+    let arr = rows.slice();
+    if (tableSortState.key==='name'){
+      arr.sort((a,b)=> a.title.localeCompare(b.title, undefined, {sensitivity:'base'}) * (tableSortState.dir==='asc'?1:-1));
+    } else if (tableSortState.key==='qty'){
+      arr.sort((a,b)=> (a.units - b.units) * (tableSortState.dir==='asc'?1:-1));
+    } else {
+      arr.sort((a,b)=> (a.rev - b.rev) * (tableSortState.dir==='asc'?1:-1));
+    }
+    body.innerHTML = arr.map(r=>`<tr><td>${r.title}</td><td>${money(r.rev)}</td><td>${fmt(r.units)}</td></tr>`).join('');
+    updateSortCues();
+    syncPieHeights();
+  }
+  function updateSortCues(){
+    const up = '▲', dn='▼';
+    const cues = { name:document.getElementById('cue-name'), amount:document.getElementById('cue-amount'), qty:document.getElementById('cue-qty') };
+    for (const k of Object.keys(cues)) cues[k].textContent = '';
+    const cue = cues[tableSortState.key];
+    cue.textContent = tableSortState.dir==='asc'?up:dn;
+  }
+  function wireTableSort(){
+    const name = document.getElementById('th-name');
+    const amount = document.getElementById('th-amount');
+    const qty = document.getElementById('th-qty');
+    const toggle = (key)=>{
+      if (tableSortState.key===key){ tableSortState.dir = (tableSortState.dir==='asc'?'desc':'asc'); }
+      else { tableSortState.key = key; tableSortState.dir = (key==='name'?'asc':'desc'); }
+      if (state.items.length){ const A = agg(state.items, state.metric); renderTopProductsTable(selectSubset(A.productsSorted)); }
+    };
+    name.addEventListener('click', ()=>toggle('name'));
+    amount.addEventListener('click', ()=>toggle('amount'));
+    qty.addEventListener('click', ()=>toggle('qty'));
+  }
+
+  function wireSubsetToggle(){
+    document.querySelectorAll('input[name="subset"]').forEach(r=>{
+      r.addEventListener('change', ()=>{
+        if (r.checked){ tableSubsetState.mode = r.value; if (state.items.length){ const A = agg(state.items, state.metric); renderTopProductsTable(selectSubset(A.productsSorted)); } }
+      });
+    });
+  }
+
+  // ----- Regions pies -----
+  function renderRegionPies(A){
+    const axisColor = '#93a7ba';
+    const sym = (state.currency && state.currency.symbol) || '$';
+
+    // Show & populate KPI cards with currency-aware formatting
+    const kpis = document.getElementById('kpis'); if (kpis) kpis.hidden = false;
+    const set = (id, val)=>{ const el = document.getElementById(id); if (el) el.textContent = val; };
+    set('k_orders', fmt(A.orders));
+    set('k_units', fmt(A.totalUnits));
+    set('k_gross', money(A.grossItems));
+    set('k_revenue', money(A.revenue));
+    set('k_aov', money(A.aov));
+    set('k_upo', fmt(A.upo));
+    set('k_avg_gross_month', money(A.avgMonthlyItem));
+    set('k_avg_rev_month', money(A.avgMonthlyNet));
+    const thAmt = document.getElementById('th-amount'); if (thAmt) thAmt.innerHTML = 'Amount ' + sym + ' <span class="sort-cue" id="cue-amount"></span>';
+    const commonLayout = { margin:{t:24,l:48,r:200,b:24}, paper_bgcolor:'rgba(0,0,0,0)', showlegend:true, font:{color:axisColor}, legend:{x:1.06, xanchor:'left', y:0.5} };
+
+    Plotly.react('regionsUnits', [{
+      type:'pie', labels: A.regionsUnitsArr.map(d=>d.region), values: A.regionsUnitsArr.map(d=>d.value),
+      domain:{x:[0.04,0.68], y:[0,1]},
+      hovertemplate:'%{label}<br>Units: %{value:,}<br>%{percent}<extra></extra>', textinfo:'percent'
+    }], commonLayout, {responsive:true});
+
+    Plotly.react('regionsAmount', [{
+      type:'pie', labels: A.regionsAmount.map(d=>d.region), values: A.regionsAmount.map(d=>d.value),
+      domain:{x:[0.04,0.68], y:[0,1]},
+      hovertemplate:'%{label}<br>Amount: ' + sym + '%{value:,.2f}<br>%{percent}<extra></extra>', textinfo:'percent'
+    }], commonLayout, {responsive:true});
+
+    const sel = document.getElementById('countrySelect');
+    if (sel){
+      const countries = A.regionsAmount.map(d=>d.region);
+      sel.innerHTML = countries.map(c=>`<option value="${c}">${c}</option>`).join('');
+      const chosen = sel.value || countries[0] || 'Unknown';
+      updateSubregionPie(A, chosen);
+      sel.onchange = ()=> updateSubregionPie(A, sel.value);
+    }
+    syncPieHeights();
+  }
+
+  function updateSubregionPie(A, country){
+    const axisColor = '#93a7ba';
+    const sym = (state.currency && state.currency.symbol) || '$';
+    const isUSA = /^(US|USA|United States|United States of America)$/i.test((country||'').trim());
+    const m = A.statesByCountry.get(country);
+
+    const US_ABBR = { AL:'Alabama', AK:'Alaska', AZ:'Arizona', AR:'Arkansas', CA:'California', CO:'Colorado', CT:'Connecticut', DE:'Delaware', FL:'Florida', GA:'Georgia',
+      HI:'Hawaii', ID:'Idaho', IL:'Illinois', IN:'Indiana', IA:'Iowa', KS:'Kansas', KY:'Kentucky', LA:'Louisiana', ME:'Maine', MD:'Maryland',
+      MA:'Massachusetts', MI:'Michigan', MN:'Minnesota', MS:'Mississippi', MO:'Missouri', MT:'Montana', NE:'Nebraska', NV:'Nevada', NH:'New Hampshire',
+      NJ:'New Jersey', NM:'New Mexico', NY:'New York', NC:'North Carolina', ND:'North Dakota', OH:'Ohio', OK:'Oklahoma', OR:'Oregon', PA:'Pennsylvania',
+      RI:'Rhode Island', SC:'South Carolina', SD:'South Dakota', TN:'Tennessee', TX:'Texas', UT:'Utah', VT:'Vermont', VA:'Virginia', WA:'Washington',
+      WV:'West Virginia', WI:'Wisconsin', WY:'Wyoming', DC:'District of Columbia', PR:'Puerto Rico', GU:'Guam', VI:'U.S. Virgin Islands', AS:'American Samoa', MP:'Northern Mariana Islands' };
+    const toUSFull = (label)=>{
+      if (!label) return 'Unknown';
+      let key = String(label).trim();
+      if (key.toUpperCase().startsWith('US-')) key = key.slice(3);
+      const ab = key.replace(/[^A-Za-z]/g,'').toUpperCase();
+      return US_ABBR[ab] || key;
+    };
+
+    let entries = [];
+    if (m) {
+      const acc = new Map();
+      const disp = new Map();
+      for (const [name, value] of m.entries()){
+        let base = isUSA ? toUSFull(name) : (name || 'Unknown');
+        const k = String(base).trim().toLowerCase();
+        acc.set(k, (acc.get(k)||0) + value);
+        if (!disp.has(k)) disp.set(k, base);
+      }
+      entries = [...acc.entries()].map(([k,value])=>({name: disp.get(k), value}))
+        .sort((a,b)=>b.value-a.value).slice(0,10);
+    }
+
+    // Dynamic spacing for legend vs pie (handles long labels e.g., Spain/Mexico)
+    const maxLabelLen = entries.reduce((m,d)=> Math.max(m, (d.name||'').length), 0);
+    const n = entries.length;
+    let domainEnd = 0.72; // default left-justified width for pie
+    let rMargin = 140;    // default right margin for legend
+    if (maxLabelLen >= 16 || n >= 9) { domainEnd = 0.60; rMargin = 220; }
+    else if (maxLabelLen >= 12 || n >= 8) { domainEnd = 0.66; rMargin = 180; }
+    const legendFont = (maxLabelLen >= 16 || n >= 9) ? 11 : 12;
+
+    const layout = { margin:{t:36,l:24,r:rMargin+40,b:36}, paper_bgcolor:'rgba(0,0,0,0)', showlegend:true, font:{color:axisColor}, legend:{x:1.06, xanchor:'left', y:0.5, font:{size: legendFont}} };
+
+    Plotly.react('subregions', [{
+      type:'pie', labels: entries.map(d=>d.name), values: entries.map(d=>d.value),
+      domain:{x:[0,0.72], y:[0.06,0.94]},
+      hovertemplate:'%{label}<br>Amount: ' + sym + '%{value:,.2f}<br>%{percent}<extra></extra>', textinfo:'percent'
+    }], layout, {responsive:true});
+    syncPieHeights();
+  }
+
+  
+
+  function syncPieHeights(){
+    const table = document.getElementById('topProducts');
+    const stack = document.getElementById('pieStack');
+    if (!table || !stack) return;
+    stack.style.height = table.clientHeight + 'px';
+    ['regionsUnits','regionsAmount','subregions'].forEach(id=>{
+      const el = document.getElementById(id);
+      if (el && window.Plotly) Plotly.Plots.resize(el);
+    });
+  }
+
+  function renderAll(A){
+    const axisColor = '#93a7ba';
+
+    const sym = (state.currency && state.currency.symbol) || '$';
+
+    Plotly.react('monthly', [{
+      type:'bar', x: A.monthly.map(d=>d.name), y: A.monthly.map(d=>d.value), hovertemplate:'%{x}<br>Value: ' + sym + '%{y:,.2f}<extra></extra>'
+    }], {
+      title:'Monthly', margin:{t:40,l:50,r:10,b:60}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)',
+      xaxis:{tickangle:-30, color:axisColor}, yaxis:{color:axisColor, tickprefix: sym}
+    }, {responsive:true});
+
+    Plotly.react('weekday', [{
+      type:'bar', x: A.weekday.map(d=>d.name), y: A.weekday.map(d=>d.value), hovertemplate:'%{x}<br>Value: ' + sym + '%{y:,.2f}<extra></extra>'
+    }], {
+      title:'By Weekday', margin:{t:40,l:50,r:10,b:60}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)',
+      xaxis:{tickangle:-20, color:axisColor}, yaxis:{color:axisColor, tickprefix: sym}
+    }, {responsive:true});
+
+    // dynamic subset for products
+    renderTopProductsTable(selectSubset(A.productsSorted));
+    renderRegionPies(A);
+    syncPieHeights();
+  }
+
+  // ---------- State & Handlers ----------
+  const state = { metric:'item', items:[], lastText:null, currency:{code:'USD', symbol:'$'} };
+
+  async function handleCSVText(text){
+    const status = document.getElementById('status');
+    state.lastText = text;
+    let rows;
+    try{ rows = parseCSV(text); }
+    catch(e){ status.classList.add('err'); status.textContent = 'Could not parse CSV.'; alert('Could not parse CSV.'); return; }
+    if(!rows.length){ status.classList.add('err'); status.textContent = 'No rows in CSV.'; alert('No rows in CSV.'); return; }
+    pipeline(rows);
+  }
+
+  function pipeline(rows){
+    const map = deriveMap(rows);
+    state.currency = guessCurrency(rows, map);
+    let items = cook(rows, map);
+    if(!items.length){ const status = document.getElementById('status'); status.classList.add('err'); status.textContent = 'Could not extract dated line items. Check field names.'; alert('Could not extract dated line items. Check field names.'); return; }
+    items = allocate(items);
+    state.items = items;
+    const A = agg(items, state.metric);
+    const status = document.getElementById('status'); status.classList.remove('err'); status.textContent = 'Rendered successfully.';
+    const meta = document.getElementById('fileMeta'); if (meta) meta.textContent = `${items.length.toLocaleString()} line items`;
+    renderAll(A);
+  }
+
+  function wireFileInputs(){
+    const input = document.getElementById('fileInput');
+    input.addEventListener('change', async (e)=>{
+      const f = e.target.files[0]; if(!f) return;
+      document.getElementById('fileMeta').textContent = f.name;
+      const text = await f.text();
+      try { await ensurePlotly(); } catch(_) {}
+      handleCSVText(text);
+    });
+  }
+
+  function wireTableSort(){
+    const name = document.getElementById('th-name');
+    const amount = document.getElementById('th-amount');
+    const qty = document.getElementById('th-qty');
+    const toggle = (key)=>{
+      if (tableSortState.key===key){ tableSortState.dir = (tableSortState.dir==='asc'?'desc':'asc'); }
+      else { tableSortState.key = key; tableSortState.dir = (key==='name'?'asc':'desc'); }
+      if (state.items.length){ const A = agg(state.items, state.metric); renderTopProductsTable(selectSubset(A.productsSorted)); }
+    };
+    name.addEventListener('click', ()=>toggle('name'));
+    amount.addEventListener('click', ()=>toggle('amount'));
+    qty.addEventListener('click', ()=>toggle('qty'));
+  }
+
+  async function init(){
+    wireFileInputs();
+    wireTableSort();
+    wireSubsetToggle();
+    window.addEventListener('resize', syncPieHeights);
+    try { await ensurePlotly(); }
+    catch(e){ console.error(e); return; }
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
