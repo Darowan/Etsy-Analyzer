@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Choice Games – Printable Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#4c51bf',
+              light: '#6366f1',
+              dark: '#3730a3',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f7f8fb;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background-color: rgba(15, 23, 42, 0.2);
+      border-radius: 9999px;
+    }
+    .shadow-card {
+      box-shadow: 0 20px 35px -15px rgba(15, 23, 42, 0.25);
+    }
+    .gradient-header {
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.12), rgba(14, 165, 233, 0.12));
+    }
+    .preview-bg {
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="fixed top-6 right-6 z-50 hidden" id="toast-container"></div>
+
+  <div class="max-w-[1400px] mx-auto px-4 py-8">
+    <header class="rounded-3xl gradient-header p-8 mb-8 shadow-card border border-slate-200">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        <div>
+          <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900">Choice Games – Printable Generator</h1>
+          <p class="text-slate-600 mt-2 text-lg">Create This or That and Would You Rather sheets for any occasion.</p>
+        </div>
+        <div class="flex flex-col md:flex-row gap-3 items-start md:items-end">
+          <div class="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm">
+            <p class="text-xs uppercase tracking-wide text-slate-500 font-semibold">Game Type</p>
+            <div class="mt-2 flex bg-slate-100 rounded-xl p-1 text-sm font-semibold" id="game-type-tabs">
+              <button data-type="this-or-that" class="flex-1 px-4 py-2 rounded-lg transition">This or That</button>
+              <button data-type="would-you-rather" class="flex-1 px-4 py-2 rounded-lg transition">Would You Rather</button>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm">
+            <label class="text-xs uppercase tracking-wide text-slate-500 font-semibold" for="api-key-input">AI API Key</label>
+            <input id="api-key-input" type="password" placeholder="Paste key"
+              class="mt-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand" />
+            <p class="text-[11px] text-slate-500 mt-1">Stored locally. Required for AI generation.</p>
+            <button id="clear-api-key" class="text-xs text-brand mt-2 font-semibold hover:underline">Clear Key</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-8">
+      <div class="space-y-8">
+        <section class="bg-white rounded-3xl border border-slate-200 shadow-card p-6" id="add-games-section">
+          <h2 class="text-xl font-bold text-slate-900 mb-4">Add New Games</h2>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div class="p-6 bg-slate-50 rounded-2xl border border-slate-200">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold text-slate-900">Generate with AI</h3>
+                <span class="text-xs px-2 py-1 rounded-full bg-slate-200 text-slate-600">Optional</span>
+              </div>
+              <p class="text-sm text-slate-600 mb-4">Let AI craft a themed set of choices. Requires an API key.</p>
+              <div class="space-y-3 text-sm" id="ai-form">
+                <label class="block">
+                  <span class="font-medium text-slate-700">Game Type</span>
+                  <select id="ai-type" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand">
+                    <option value="this-or-that">This or That</option>
+                    <option value="would-you-rather">Would You Rather</option>
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="font-medium text-slate-700">Audience</span>
+                  <select id="ai-audience" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand">
+                    <option>Family</option>
+                    <option>Classroom</option>
+                    <option>Adults</option>
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="font-medium text-slate-700">Theme</span>
+                  <input id="ai-theme" placeholder="e.g., Halloween" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand" />
+                </label>
+                <label class="block">
+                  <span class="font-medium text-slate-700">Variant (optional)</span>
+                  <input id="ai-variant" placeholder="e.g., Spooky Fun"
+                    class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand" />
+                </label>
+                <label class="block">
+                  <span class="font-medium text-slate-700">Tone</span>
+                  <select id="ai-tone" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand">
+                    <option value="Family-Friendly">Family-Friendly</option>
+                    <option value="Classroom-Safe">Classroom-Safe</option>
+                    <option value="Adults">Adults</option>
+                  </select>
+                </label>
+                <button id="ai-generate" class="w-full mt-2 bg-brand text-white font-semibold py-2.5 rounded-xl shadow-md hover:bg-brand-dark transition">✨ Generate with AI</button>
+              </div>
+            </div>
+
+            <div class="p-6 bg-slate-50 rounded-2xl border border-slate-200">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold text-slate-900">Import / Export</h3>
+                <span class="text-xs px-2 py-1 rounded-full bg-slate-200 text-slate-600">Library</span>
+              </div>
+              <p class="text-sm text-slate-600 mb-4">Bring in themes via CSV, TXT, or JSON and export your entire library.</p>
+              <div class="space-y-3 text-sm">
+                <button id="export-library" class="w-full bg-white border border-slate-200 py-2.5 rounded-xl font-semibold hover:border-brand transition">⬇️ Export Library</button>
+                <label class="block border border-dashed border-slate-300 rounded-xl p-4 text-center cursor-pointer bg-white hover:border-brand transition" id="import-dropzone">
+                  <span class="font-semibold text-slate-700">Drag & Drop or Click to Import</span>
+                  <input type="file" id="import-input" accept=".json,.csv,.txt" class="hidden" />
+                  <p class="text-xs text-slate-500 mt-2">Supports This or That pairs, Would You Rather prompts, or full themes.</p>
+                </label>
+                <div id="import-status" class="text-xs text-slate-500"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bg-white rounded-3xl border border-slate-200 shadow-card p-6" id="manual-entry-section">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold text-slate-900">Manual Entry</h2>
+            <button id="manual-cancel" class="text-sm text-brand font-semibold hidden">Cancel Edit</button>
+          </div>
+          <form id="manual-form" class="grid gap-4 text-sm">
+            <div class="grid md:grid-cols-2 gap-4">
+              <label class="block">
+                <span class="font-medium text-slate-700">Game Type</span>
+                <select id="manual-type" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand">
+                  <option value="this-or-that">This or That</option>
+                  <option value="would-you-rather">Would You Rather</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="font-medium text-slate-700">Theme Name</span>
+                <input id="manual-name" required placeholder="e.g., Halloween – Family" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand" />
+              </label>
+            </div>
+            <div class="grid md:grid-cols-2 gap-4">
+              <label class="block">
+                <span class="font-medium text-slate-700">Audience</span>
+                <input id="manual-audience" placeholder="Family" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand" />
+              </label>
+              <label class="block">
+                <span class="font-medium text-slate-700">Category</span>
+                <input id="manual-category" placeholder="Holiday/Halloween" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand" />
+              </label>
+            </div>
+            <label class="block" data-mode="this-or-that">
+              <span class="font-medium text-slate-700">Pairs (left | right)</span>
+              <textarea id="manual-pairs" rows="8" placeholder="Pumpkin Spice | Hot Apple Cider" class="mt-1 w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand"></textarea>
+            </label>
+            <label class="block hidden" data-mode="would-you-rather">
+              <span class="font-medium text-slate-700">Prompts (one per line)</span>
+              <textarea id="manual-prompts" rows="8" placeholder="Would you rather carve pumpkins or go trick-or-treating?" class="mt-1 w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand"></textarea>
+            </label>
+            <label class="block">
+              <span class="font-medium text-slate-700">Notes (optional)</span>
+              <textarea id="manual-notes" rows="3" class="mt-1 w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand"></textarea>
+            </label>
+            <div class="flex flex-wrap gap-3 mt-2">
+              <button type="submit" class="bg-brand text-white font-semibold px-6 py-2.5 rounded-xl shadow hover:bg-brand-dark transition" id="manual-submit">Add Theme</button>
+              <button type="button" id="manual-fill-demo" class="px-6 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold hover:border-brand transition">Fill with Demo</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="bg-white rounded-3xl border border-slate-200 shadow-card p-6" id="library-section">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">My Game Library</h2>
+              <p class="text-sm text-slate-500">Stored locally. Search and manage your themed collections.</p>
+            </div>
+            <input id="library-search" placeholder="Search by name, type, category, audience" class="w-full md:w-80 rounded-xl border border-slate-200 bg-white px-3 py-2 focus:ring-2 focus:ring-brand" />
+          </div>
+          <div id="library-list" class="grid gap-4 md:grid-cols-2"></div>
+          <p id="library-empty" class="text-sm text-slate-500 text-center py-6 hidden">No themes yet. Add one to get started!</p>
+        </section>
+
+        <section class="bg-white rounded-3xl border border-slate-200 shadow-card p-6" id="settings-section">
+          <h2 class="text-xl font-bold text-slate-900 mb-4">Card Settings</h2>
+          <div class="space-y-6">
+            <div class="grid md:grid-cols-2 gap-6">
+              <div class="space-y-3 text-sm">
+                <h3 class="font-semibold text-slate-800">Header & Branding</h3>
+                <label class="block">
+                  <span class="font-medium">Card Title</span>
+                  <input id="setting-title" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-brand" />
+                </label>
+                <label class="block">
+                  <span class="font-medium">Subtitle</span>
+                  <input id="setting-subtitle" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-brand" />
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="block text-xs">
+                    <span class="font-semibold text-slate-600 uppercase tracking-wide">Title Case</span>
+                    <select id="setting-title-case" class="mt-1 w-full rounded-xl border border-slate-200 px-2 py-2">
+                      <option value="sentence">Sentence</option>
+                      <option value="upper">UPPER</option>
+                      <option value="lower">lower</option>
+                    </select>
+                  </label>
+                  <div class="flex items-center gap-3 pt-5 text-xs font-semibold text-slate-600">
+                    <label class="flex items-center gap-2"><input type="checkbox" id="setting-title-bold" class="rounded" checked /> Bold</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" id="setting-title-italic" class="rounded" /> Italic</label>
+                  </div>
+                </div>
+                <label class="block text-xs">
+                  <span class="font-semibold uppercase tracking-wide text-slate-600">Footer</span>
+                  <input id="setting-footer" class="mt-1 w-full rounded-xl border border-slate-200 px-2 py-2" />
+                </label>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                  <label class="block">
+                    <span class="font-semibold uppercase tracking-wide text-slate-600">Letter Spacing</span>
+                    <input type="range" id="setting-letter-spacing" min="0" max="12" />
+                  </label>
+                  <label class="block">
+                    <span class="font-semibold uppercase tracking-wide text-slate-600">Header Height</span>
+                    <input type="range" id="setting-header-height" min="120" max="260" />
+                  </label>
+                  <label class="block">
+                    <span class="font-semibold uppercase tracking-wide text-slate-600">Title Size %</span>
+                    <input type="range" id="setting-title-scale" min="80" max="160" />
+                  </label>
+                  <label class="block">
+                    <span class="font-semibold uppercase tracking-wide text-slate-600">Subtitle Size %</span>
+                    <input type="range" id="setting-subtitle-scale" min="70" max="140" />
+                  </label>
+                </div>
+                <div class="text-xs">
+                  <span class="font-semibold uppercase tracking-wide text-slate-600">Accent Color</span>
+                  <div class="mt-2 flex flex-wrap gap-2" id="setting-color-pills"></div>
+                  <div class="mt-3 flex items-center gap-2">
+                    <input type="color" id="setting-color-custom" class="h-10 w-10 rounded-lg border border-slate-200" />
+                    <span class="text-slate-500">Custom</span>
+                  </div>
+                </div>
+                <div class="text-xs space-y-2">
+                  <div>
+                    <span class="font-semibold uppercase tracking-wide text-slate-600">Custom Font</span>
+                    <input type="file" id="custom-font-input" accept=".ttf,.otf,.woff,.woff2" class="mt-2 block w-full text-sm" />
+                    <p id="custom-font-status" class="text-[11px] text-slate-500"></p>
+                    <button type="button" id="custom-font-remove" class="text-brand text-[11px] font-semibold mt-1 hidden">Remove Font</button>
+                  </div>
+                  <div>
+                    <span class="font-semibold uppercase tracking-wide text-slate-600">Background Image</span>
+                    <input type="file" id="background-input" accept="image/*" class="mt-2 block w-full text-sm" />
+                    <label class="block mt-2">Border Width <input type="range" id="background-border" min="0" max="30" /></label>
+                    <button type="button" id="background-remove" class="text-brand text-[11px] font-semibold mt-1 hidden">Remove Background</button>
+                  </div>
+                </div>
+              </div>
+              <div class="space-y-4 text-sm">
+                <h3 class="font-semibold text-slate-800">Items & Layout</h3>
+                <label class="block">
+                  <span class="font-medium">Items Per Sheet</span>
+                  <input type="range" id="setting-items" min="10" max="40" step="1" />
+                  <span id="setting-items-value" class="text-xs text-slate-500"></span>
+                </label>
+                <label class="flex items-center gap-3"><input type="checkbox" id="setting-numbering" class="rounded" /> <span class="font-medium">Numbering</span></label>
+                <div data-mode="this-or-that" class="space-y-3">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Checkbox Style (This or That)</p>
+                  <div class="flex gap-2">
+                    <button data-style="square" class="checkbox-style-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">Square</button>
+                    <button data-style="circle" class="checkbox-style-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">Circle</button>
+                    <button data-style="none" class="checkbox-style-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">None</button>
+                  </div>
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Divider Style</p>
+                  <div class="flex gap-2">
+                    <button data-divider="line" class="divider-style-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">Subtle line</button>
+                    <button data-divider="dotted" class="divider-style-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">Dotted</button>
+                    <button data-divider="none" class="divider-style-btn px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold">None</button>
+                  </div>
+                  <label class="block">
+                    <span class="font-medium">Divider Icon</span>
+                    <select id="setting-divider-icon" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2">
+                      <option value="none">None</option>
+                      <option value="heart">Heart</option>
+                      <option value="star">Star</option>
+                    </select>
+                  </label>
+                </div>
+                <div data-mode="would-you-rather" class="space-y-3 hidden">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Checkbox Style</p>
+                  <label class="flex items-center gap-2"><input type="checkbox" id="setting-wyr-checkbox" class="rounded" /> Show checkbox at end</label>
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Connector Style</p>
+                  <label class="flex items-center gap-2"><input type="checkbox" id="setting-wyr-connector" class="rounded" /> Highlight split prompts (use vs/dash)</label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="block">
+                    <span class="font-medium">Columns</span>
+                    <select id="setting-columns" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2">
+                      <option value="1">1 Column</option>
+                      <option value="2">2 Columns</option>
+                    </select>
+                  </label>
+                  <label class="block">
+                    <span class="font-medium">Spacing</span>
+                    <input type="range" id="setting-spacing" min="0" max="40" />
+                  </label>
+                </div>
+                <div class="space-y-2">
+                  <label class="flex items-center gap-2"><input type="checkbox" id="setting-watermark" class="rounded" /> Watermark</label>
+                  <input id="setting-watermark-text" placeholder="Watermark text" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              </div>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6 pt-6 border-t border-slate-200">
+              <div class="space-y-3 text-sm">
+                <h3 class="font-semibold text-slate-800">Paper & Export</h3>
+                <label class="block">
+                  <span class="font-medium">Paper Size</span>
+                  <select id="setting-paper" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2">
+                    <option value="letter">US Letter</option>
+                    <option value="a4">A4</option>
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="font-medium">Print Layout</span>
+                  <select id="setting-layout" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2">
+                    <option value="1p-portrait">1 per page (Portrait)</option>
+                    <option value="2p-landscape">2 per page (Landscape)</option>
+                    <option value="4p-portrait">4 per page (Portrait)</option>
+                  </select>
+                </label>
+                <div class="flex flex-wrap gap-3 pt-1">
+                  <button id="btn-preview-pdf" class="bg-white border border-brand text-brand font-semibold px-5 py-2.5 rounded-xl hover:bg-brand/10 transition">Preview PDF</button>
+                  <button id="btn-download-pdf" class="bg-brand text-white font-semibold px-5 py-2.5 rounded-xl shadow hover:bg-brand-dark transition">Download PDF</button>
+                </div>
+              </div>
+              <div class="space-y-3 text-sm">
+                <h3 class="font-semibold text-slate-800">Presets</h3>
+                <div class="flex gap-2">
+                  <input id="preset-name" placeholder="Preset name" class="flex-1 rounded-xl border border-slate-200 px-3 py-2" />
+                  <button id="preset-save" class="px-3 py-2 rounded-xl bg-brand text-white font-semibold">Save</button>
+                </div>
+                <div id="preset-list" class="space-y-2 max-h-52 overflow-y-auto pr-1"></div>
+                <div class="flex gap-3 text-xs">
+                  <button id="preset-clear" class="px-4 py-2 rounded-lg border border-slate-200">Clear Presets</button>
+                  <button id="preset-delete-current" class="px-4 py-2 rounded-lg border border-slate-200">Delete Current</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="lg:sticky lg:top-8 h-fit">
+        <section class="bg-white rounded-3xl border border-slate-200 shadow-card p-6">
+          <h2 class="text-xl font-bold text-slate-900 mb-4">Live Preview</h2>
+          <p class="text-xs text-slate-500 mb-4">Live view updates with every change. Randomizes when items exceed sheet count.</p>
+          <div id="preview-container" class="border border-slate-200 rounded-2xl overflow-hidden bg-white relative">
+            <div id="preview-watermark" class="absolute inset-0 pointer-events-none flex items-center justify-center text-[48px] font-bold text-slate-300/30 rotate-[-30deg] hidden"></div>
+            <div id="preview-card" class="flex flex-col h-full">
+              <div id="preview-header" class="text-center p-6" style="background-color:#4c51bf;">
+                <h3 id="preview-title" class="text-white text-2xl font-bold tracking-wide">This or That</h3>
+                <p id="preview-subtitle" class="text-white/90 mt-1">Theme Subtitle</p>
+              </div>
+              <div id="preview-body" class="flex-1 p-6 preview-bg"></div>
+              <div id="preview-footer" class="text-center text-xs text-slate-500 border-t border-slate-200 py-3">© 2025 Dee Digital Studio | deedigitalstudio.com</div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="modal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-40">
+    <div class="bg-white rounded-3xl p-6 max-w-lg w-full shadow-card">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-slate-800" id="modal-title">Modal</h3>
+        <button id="modal-close" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div id="modal-content" class="text-sm text-slate-600 space-y-3"></div>
+      <div class="mt-6 text-right">
+        <button id="modal-ok" class="px-4 py-2 rounded-xl bg-brand text-white font-semibold">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const storageKeys = {
+      themes: 'choice-games-themes-v1',
+      settings: 'choice-games-settings-v1',
+      presets: 'choice-games-presets-v1',
+      apiKey: 'choice-games-api-key',
+      lastType: 'choice-games-last-type',
+      customFont: 'choice-games-custom-font',
+      background: 'choice-games-background'
+    };
+
+    const accentColors = ['#4c51bf', '#fb7185', '#22c55e', '#f97316', '#0ea5e9', '#facc15', '#14b8a6', '#1e293b'];
+
+    const seedThemes = [
+      {
+        type: 'this-or-that',
+        name: 'Bridal Shower – Classic',
+        audience: 'Adults',
+        category: 'Celebration/Bridal',
+        pairs: [
+          'Champagne Toast | Signature Cocktails',
+          'Garden Party | Rooftop Soiree',
+          'Sweet Buffet | Savory Stations',
+          'Petite Cupcakes | Mini Macarons',
+          'Photo Booth | Polaroid Guestbook',
+          'Pastel Palette | Bold Jewel Tones',
+          'Live String Trio | Curated Playlist',
+          'Brunch Affair | Twilight Gathering',
+          'Custom Invitations | Digital RSVP',
+          'Spa Day | Adventure Outing',
+          'Romantic Slow Dance | Upbeat Group Dance',
+          'Classic Vows | Personalized Promises',
+          'Open Seating | Assigned Tables',
+          'Fresh Florals | Lush Greenery',
+          'Love Story Trivia | Newlywed Game',
+          'Signature Scent | Candle Favors',
+          'Champagne Tower | Dessert Display',
+          'Classic White | Modern Metallics',
+          'Outdoor Garden | Elegant Ballroom',
+          'Sit-Down Dinner | Interactive Food Stations',
+          'Paper Invitations | Acrylic Keepsakes',
+          'Welcome Drinks | Farewell Treats',
+          'Petal Toss | Sparkler Send-Off',
+          'Sweet Serenade | Dance Floor Countdown',
+          'Elegant Heels | Chic Flats',
+          'Silk Robes | Cozy Sweaters',
+          'Classic Romance | Modern Minimalism',
+          'Soft Neutrals | Vibrant Pops',
+          'Timeless Pearls | Sparkling Crystals',
+          'Handwritten Notes | Video Messages'
+        ].map((line) => {
+          const [left, right] = line.split('|').map((p) => p.trim());
+          return { left, right };
+        }),
+        prompts: [],
+        notes: ''
+      },
+      {
+        type: 'this-or-that',
+        name: 'Office Party – Icebreaker',
+        audience: 'Office',
+        category: 'Corporate',
+        pairs: [
+          'Coffee Break | Tea Time',
+          'Brainstorming | Heads-Down Focus',
+          'In-Person Meeting | Virtual Hangout',
+          'Team Trivia | Creative Challenge',
+          'Casual Friday | Theme Day',
+          'Morning Kickoff | Afternoon Wrap-Up',
+          'Celebration Cake | Savory Snacks',
+          'Cozy Lounge | Rooftop View',
+          'DIY Craft Table | Photo Booth Fun',
+          'Open Mic | Karaoke Battle',
+          'Desk Plants | Minimal Decor',
+          'Board Games | Puzzle Station',
+          'Group Lunch | Food Truck Row',
+          'Secret Pal | Gift Exchange',
+          'Recognition Wall | Shout-Out Session',
+          'Team Yoga | Walk & Talk',
+          'Casual Conversation | Structured Icebreaker',
+          'Retro Playlist | Current Hits',
+          'Cozy Sweaters | Company Swag',
+          'Pizza Party | Taco Bar',
+          'Morning Pastries | Sunset Appetizers',
+          'Friendly Competition | Collaborative Challenge',
+          'DIY Sundae Bar | Gourmet Popcorn',
+          'Quiet Corners | Buzzing Lounge',
+          'Team Bingo | Scavenger Hunt',
+          'Pet Photo Share | Travel Stories',
+          'Innovation Demos | Talent Showcase',
+          'Gratitude Board | Recognition Cards',
+          'Coffeehouse Vibes | Modern Loft',
+          'Wrap-Up Toast | Group Photo'
+        ].map((line) => {
+          const [left, right] = line.split('|').map((p) => p.trim());
+          return { left, right };
+        }),
+        prompts: [],
+        notes: ''
+      },
+      {
+        type: 'this-or-that',
+        name: 'Family Night – Cozy',
+        audience: 'Family',
+        category: 'Home & Traditions',
+        pairs: [
+          'Movie Marathon | Game Night',
+          'Homemade Pizza | Build-Your-Own Tacos',
+          'Cozy Blankets | String Lights',
+          'Classic Favorites | New Releases',
+          'Story Time | Craft Corner',
+          'Pajama Dress Code | Cozy Sweaters',
+          'Hot Cocoa | Warm Apple Cider',
+          'Board Games | Card Games',
+          'Popcorn Bar | Dessert Buffet',
+          'Family Playlist | Calm Acoustic',
+          'Living Room Campout | Backyard Stargaze',
+          'DIY Photo Booth | Memory Jar',
+          'Charades | Pictionary',
+          'Puzzle Challenge | Lego Build',
+          'Dance Off | Sing Along',
+          'Silly Awards | Gratitude Circle',
+          'Indoor Picnic | Fireside Snacks',
+          'Matching Socks | Cozy Slippers',
+          'Team Challenge | Collaborative Project',
+          'Early Start | Late Night',
+          'Coordinated Colors | Mix-and-Match',
+          'Storytelling | Podcast Episode',
+          'Tea Party | Smoothie Bar',
+          'DIY Sundaes | Bake-Off',
+          'Classic Sitcom | Feel-Good Movie',
+          'Coloring Station | Photo Collage',
+          'Cozy Reading | Creative Writing',
+          'Scavenger Hunt | Treasure Map',
+          'S’mores Indoors | Gourmet Cookies',
+          'Family Trivia | Flashback Stories'
+        ].map((line) => {
+          const [left, right] = line.split('|').map((p) => p.trim());
+          return { left, right };
+        }),
+        prompts: [],
+        notes: ''
+      },
+      {
+        type: 'would-you-rather',
+        name: 'Holiday – Christmas Family',
+        audience: 'Family',
+        category: 'Holiday/Christmas',
+        pairs: [],
+        prompts: [
+          'Would you rather decorate the tree together or bake holiday cookies as a family?',
+          'Would you rather open presents one at a time or all at once?',
+          'Would you rather build a snowman or have a cozy movie marathon?',
+          'Would you rather wear matching pajamas or coordinate festive sweaters?',
+          'Would you rather host a big family dinner or travel to visit relatives?',
+          'Would you rather go caroling around the neighborhood or have a sing-along at home?',
+          'Would you rather sip hot cocoa by the fire or enjoy peppermint milkshakes?',
+          'Would you rather craft handmade ornaments or wrap gifts with creative flair?',
+          'Would you rather watch classic holiday films or discover new festive favorites?',
+          'Would you rather take family photos in the snow or capture moments indoors?',
+          'Would you rather volunteer together at a shelter or donate gifts to a local drive?',
+          'Would you rather exchange homemade gifts or share heartfelt letters?',
+          'Would you rather host a cookie swap or a gingerbread house contest?',
+          'Would you rather take a twinkling lights tour or visit a holiday market?',
+          'Would you rather plan a surprise for someone special or keep it a secret tradition?',
+          'Would you rather spend Christmas Eve playing games or telling stories?',
+          'Would you rather start celebrations early in the morning or late into the night?',
+          'Would you rather sip apple cider or spiced tea during the festivities?',
+          'Would you rather build a holiday playlist or let everyone take turns DJing?',
+          'Would you rather celebrate at home or take a snowy weekend getaway?',
+          'Would you rather try a new recipe each year or stick with beloved classics?',
+          'Would you rather have a gift scavenger hunt or a puzzle reveal?',
+          'Would you rather exchange stocking stuffers first or last?',
+          'Would you rather enjoy a festive brunch or a candlelit dinner?',
+          'Would you rather read The Night Before Christmas or watch a holiday concert?',
+          'Would you rather make paper snowflakes or string popcorn garlands?',
+          'Would you rather have a quiet celebration or host a big gathering?',
+          'Would you rather write letters to Santa or record video messages?',
+          'Would you rather countdown with hot cocoa bombs or sparkling cider?',
+          'Would you rather end the night with fireworks or a peaceful stargaze?'
+        ],
+        notes: ''
+      },
+      {
+        type: 'would-you-rather',
+        name: 'Classroom – Icebreakers',
+        audience: 'Classroom',
+        category: 'School/Community',
+        pairs: [],
+        prompts: [
+          'Would you rather lead a class game or design the decorations?',
+          'Would you rather share your favorite hobby or teach a quick skill?',
+          'Would you rather create a class playlist or plan a themed dress-up day?',
+          'Would you rather solve a puzzle together or take on a science experiment?',
+          'Would you rather write a class story or draw a collaborative comic?',
+          'Would you rather be in charge of snacks or in charge of games?',
+          'Would you rather plan a kindness challenge or a school spirit rally?',
+          'Would you rather start the day with stretching or with a dance break?',
+          'Would you rather read a new book aloud or act out a favorite scene?',
+          'Would you rather design a class mascot or create a team flag?',
+          'Would you rather explore a museum virtually or take a nature walk?',
+          'Would you rather host a talent share or a trivia showdown?',
+          'Would you rather build a class time capsule or plan a future reunion?',
+          'Would you rather have a class garden or a class art gallery?',
+          'Would you rather learn a new language phrase or a new craft technique?',
+          'Would you rather organize a community project or host a school-wide challenge?',
+          'Would you rather invent a board game or build a digital game?',
+          'Would you rather plan a surprise appreciation for teachers or classmates?',
+          'Would you rather create a classroom mural or design custom bookmarks?',
+          'Would you rather start a book club or a film review club?',
+          'Would you rather take a virtual field trip or invite a guest speaker?',
+          'Would you rather lead a mindfulness session or a high-energy activity?',
+          'Would you rather brainstorm future careers or dream up adventure trips?',
+          'Would you rather celebrate a success with a cheer or a quiet reflection?',
+          'Would you rather plan a themed party or organize a service project?',
+          'Would you rather exchange secret compliments or appreciation notes?',
+          'Would you rather invent a class motto or a class handshake?',
+          'Would you rather coordinate a class photo booth or a video montage?',
+          'Would you rather host a creative showcase or a science fair?',
+          'Would you rather schedule a surprise recess or a cozy reading nook?'
+        ],
+        notes: ''
+      },
+      {
+        type: 'would-you-rather',
+        name: 'Kids Birthday – Fun',
+        audience: 'Kids',
+        category: 'Birthday',
+        pairs: [],
+        prompts: [
+          'Would you rather have a superhero party or a unicorn celebration?',
+          'Would you rather decorate your own cupcakes or build a candy buffet?',
+          'Would you rather dance to your favorite playlist or play giant party games?',
+          'Would you rather have a magician visit or a face-painting station?',
+          'Would you rather host a costume parade or a talent show?',
+          'Would you rather go on a treasure hunt or solve a mystery escape?',
+          'Would you rather have a DIY slime lab or a craft corner?',
+          'Would you rather get a surprise petting zoo or a bounce house?',
+          'Would you rather open presents first or save them for the finale?',
+          'Would you rather make friendship bracelets or paint mini canvases?',
+          'Would you rather have a movie under the stars or a glow-in-the-dark dance?',
+          'Would you rather enjoy an ice cream sundae bar or a build-your-own pizza bar?',
+          'Would you rather play with giant bubbles or launch water rockets?',
+          'Would you rather have a superhero visit or a princess meet-and-greet?',
+          'Would you rather race in relay games or compete in silly challenges?',
+          'Would you rather create a photo booth or a video shout-out station?',
+          'Would you rather go on a safari adventure or explore outer space themes?',
+          'Would you rather craft party hats or decorate tote bags?',
+          'Would you rather plan a surprise for your guests or receive one?',
+          'Would you rather have a cake smash or a confetti countdown?',
+          'Would you rather take home a craft you made or a mystery party favor?',
+          'Would you rather invite a puppet show or a balloon artist?',
+          'Would you rather explore a science lab or an art studio?',
+          'Would you rather lead a parade or be the DJ?',
+          'Would you rather celebrate indoors with decorations or outdoors with games?',
+          'Would you rather blow out candles on a giant cake or many cupcakes?',
+          'Would you rather watch a surprise video or read special messages?',
+          'Would you rather play classic party games or try brand-new ones?',
+          'Would you rather hand out sparkler wands or glow sticks?',
+          'Would you rather end with a fireworks show or a bubble finale?'
+        ],
+        notes: ''
+      }
+    ];
+
+    const state = {
+      themes: [],
+      presets: [],
+      settings: {
+        title: 'This or That',
+        subtitle: 'Ready to Play',
+        footer: '© 2025 Dee Digital Studio | deedigitalstudio.com',
+        color: '#4c51bf',
+        letterSpacing: 4,
+        headerHeight: 180,
+        titleScale: 110,
+        subtitleScale: 100,
+        titleCase: 'sentence',
+        titleBold: true,
+        titleItalic: false,
+        itemsPerSheet: 20,
+        numbering: true,
+        checkboxStyle: 'square',
+        dividerStyle: 'line',
+        dividerIcon: 'none',
+        wyrCheckbox: true,
+        wyrConnector: false,
+        columns: 2,
+        spacing: 16,
+        watermark: false,
+        watermarkText: 'Choice Games',
+        paper: 'letter',
+        layout: '1p-portrait',
+        backgroundBorder: 12,
+      },
+      gameType: 'this-or-that',
+      editingThemeId: null,
+      customFont: null,
+      backgroundImage: null,
+    };
+
+    function uuid() {
+      return 'xxxx-4xxx-yxxx'.replace(/[xy]/g, function (c) {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function showToast(message, type = 'info') {
+      const toastContainer = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `mb-2 px-4 py-3 rounded-2xl shadow-lg border text-sm font-semibold ${
+        type === 'error'
+          ? 'bg-red-500 text-white border-red-400'
+          : type === 'success'
+          ? 'bg-emerald-500 text-white border-emerald-400'
+          : 'bg-slate-900 text-white border-slate-700'
+      }`;
+      toast.textContent = message;
+      toastContainer.appendChild(toast);
+      toastContainer.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => {
+          toast.remove();
+          if (!toastContainer.children.length) toastContainer.classList.add('hidden');
+        }, 300);
+      }, 2800);
+    }
+
+    function showModal(title, contentHtml) {
+      const modal = document.getElementById('modal');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-content').innerHTML = contentHtml;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveState() {
+      localStorage.setItem(storageKeys.themes, JSON.stringify(state.themes));
+      localStorage.setItem(storageKeys.settings, JSON.stringify({ ...state.settings, gameType: state.gameType }));
+      localStorage.setItem(storageKeys.presets, JSON.stringify(state.presets));
+      if (state.customFont) localStorage.setItem(storageKeys.customFont, JSON.stringify(state.customFont));
+      else localStorage.removeItem(storageKeys.customFont);
+      if (state.backgroundImage) localStorage.setItem(storageKeys.background, state.backgroundImage);
+      else localStorage.removeItem(storageKeys.background);
+      localStorage.setItem(storageKeys.lastType, state.gameType);
+    }
+
+    function loadState() {
+      const storedThemes = JSON.parse(localStorage.getItem(storageKeys.themes) || '[]');
+      const storedSettings = JSON.parse(localStorage.getItem(storageKeys.settings) || 'null');
+      const storedPresets = JSON.parse(localStorage.getItem(storageKeys.presets) || '[]');
+      const storedType = localStorage.getItem(storageKeys.lastType);
+      const storedFont = JSON.parse(localStorage.getItem(storageKeys.customFont) || 'null');
+      const storedBg = localStorage.getItem(storageKeys.background);
+
+      if (storedThemes.length) state.themes = storedThemes;
+      else state.themes = seedThemes.map((theme) => ({ ...theme, id: uuid() }));
+
+      if (storedSettings) {
+        Object.assign(state.settings, storedSettings);
+        state.gameType = storedSettings.gameType || state.gameType;
+      }
+      if (storedType) state.gameType = storedType;
+      state.presets = storedPresets;
+      state.customFont = storedFont;
+      state.backgroundImage = storedBg;
+      if (!storedThemes.length) saveState();
+    }
+
+    function getCurrentItems() {
+      const activeTheme = state.themes.find((t) => t.id === state.currentThemeId);
+      if (!activeTheme) return [];
+      if (state.gameType === 'this-or-that') return activeTheme.pairs || [];
+      return activeTheme.prompts || [];
+    }
+
+    function applyGameType(type) {
+      state.gameType = type;
+      document.querySelectorAll('#game-type-tabs button').forEach((btn) => {
+        btn.classList.toggle('bg-white', btn.dataset.type === type);
+        btn.classList.toggle('text-brand', btn.dataset.type === type);
+      });
+      document.getElementById('manual-type').value = type;
+      document.querySelectorAll('#manual-form [data-mode]').forEach((el) => {
+        el.classList.toggle('hidden', el.getAttribute('data-mode') !== type);
+      });
+      document.querySelectorAll('#settings-section [data-mode]').forEach((el) => {
+        el.classList.toggle('hidden', el.getAttribute('data-mode') !== type);
+      });
+      if (type === 'this-or-that') {
+        state.settings.title = state.settings.title.includes('Would You Rather') ? 'This or That' : state.settings.title;
+      } else {
+        state.settings.title = state.settings.title.includes('This or That') ? 'Would You Rather' : state.settings.title;
+      }
+      if (!state.currentThemeId) {
+        const first = state.themes.find((t) => t.type === type);
+        if (first) loadTheme(first.id);
+      }
+      saveState();
+      refreshSettingsUI();
+      renderLibrary();
+      renderPreview();
+    }
+
+    function refreshSettingsUI() {
+      const s = state.settings;
+      document.getElementById('setting-title').value = s.title;
+      document.getElementById('setting-subtitle').value = s.subtitle;
+      document.getElementById('setting-footer').value = s.footer;
+      document.getElementById('setting-title-case').value = s.titleCase;
+      document.getElementById('setting-title-bold').checked = s.titleBold;
+      document.getElementById('setting-title-italic').checked = s.titleItalic;
+      document.getElementById('setting-letter-spacing').value = s.letterSpacing;
+      document.getElementById('setting-header-height').value = s.headerHeight;
+      document.getElementById('setting-title-scale').value = s.titleScale;
+      document.getElementById('setting-subtitle-scale').value = s.subtitleScale;
+      document.getElementById('setting-items').value = s.itemsPerSheet;
+      document.getElementById('setting-items-value').textContent = `${s.itemsPerSheet} per sheet`;
+      document.getElementById('setting-numbering').checked = s.numbering;
+      document.getElementById('setting-divider-icon').value = s.dividerIcon;
+      document.getElementById('setting-columns').value = String(s.columns);
+      document.getElementById('setting-spacing').value = s.spacing;
+      document.getElementById('setting-watermark').checked = s.watermark;
+      document.getElementById('setting-watermark-text').value = s.watermarkText;
+      document.getElementById('setting-paper').value = s.paper;
+      document.getElementById('setting-layout').value = s.layout;
+      document.getElementById('background-border').value = s.backgroundBorder;
+      document.getElementById('setting-wyr-checkbox').checked = s.wyrCheckbox;
+      document.getElementById('setting-wyr-connector').checked = s.wyrConnector;
+      document.getElementById('setting-color-custom').value = s.color;
+      document.querySelectorAll('.checkbox-style-btn').forEach((btn) => {
+        btn.classList.toggle('bg-brand/10', btn.dataset.style === s.checkboxStyle);
+        btn.classList.toggle('border-brand', btn.dataset.style === s.checkboxStyle);
+      });
+      document.querySelectorAll('.divider-style-btn').forEach((btn) => {
+        btn.classList.toggle('bg-brand/10', btn.dataset.divider === s.dividerStyle);
+        btn.classList.toggle('border-brand', btn.dataset.divider === s.dividerStyle);
+      });
+      renderAccentPills();
+      updateCustomFontStatus();
+      updateBackgroundControls();
+    }
+    function renderAccentPills() {
+      const wrap = document.getElementById('setting-color-pills');
+      wrap.innerHTML = '';
+      accentColors.forEach((color) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `h-9 w-9 rounded-full border-2 ${state.settings.color === color ? 'border-slate-900' : 'border-transparent'} focus:outline-none focus:ring-2 focus:ring-brand`;
+        btn.style.backgroundColor = color;
+        btn.addEventListener('click', () => {
+          state.settings.color = color;
+          refreshSettingsUI();
+          renderPreview();
+          saveState();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function updateCustomFontStatus() {
+      const statusEl = document.getElementById('custom-font-status');
+      const removeBtn = document.getElementById('custom-font-remove');
+      if (state.customFont) {
+        statusEl.textContent = `Loaded: ${state.customFont.name}`;
+        removeBtn.classList.remove('hidden');
+      } else {
+        statusEl.textContent = 'Upload .ttf, .otf, .woff, or .woff2';
+        removeBtn.classList.add('hidden');
+      }
+    }
+
+    function updateBackgroundControls() {
+      const removeBtn = document.getElementById('background-remove');
+      removeBtn.classList.toggle('hidden', !state.backgroundImage);
+    }
+
+    function renderPreview() {
+      const s = state.settings;
+      const card = document.getElementById('preview-card');
+      const header = document.getElementById('preview-header');
+      const titleEl = document.getElementById('preview-title');
+      const subtitleEl = document.getElementById('preview-subtitle');
+      const body = document.getElementById('preview-body');
+      const footer = document.getElementById('preview-footer');
+      const watermark = document.getElementById('preview-watermark');
+      header.style.backgroundColor = s.color;
+      header.style.minHeight = `${s.headerHeight}px`;
+      header.style.display = 'flex';
+      header.style.flexDirection = 'column';
+      header.style.justifyContent = 'center';
+      titleEl.textContent = transformCase(s.title, s.titleCase);
+      titleEl.style.letterSpacing = `${s.letterSpacing / 10}em`;
+      titleEl.style.fontWeight = s.titleBold ? '700' : '500';
+      titleEl.style.fontStyle = s.titleItalic ? 'italic' : 'normal';
+      titleEl.style.fontSize = `${(s.titleScale / 100) * 1.8}rem`;
+      subtitleEl.textContent = s.subtitle;
+      subtitleEl.style.fontSize = `${(s.subtitleScale / 100) * 1}rem`;
+      footer.textContent = s.footer;
+      body.style.padding = '24px';
+      body.style.backgroundColor = '#fff';
+      if (state.backgroundImage) {
+        body.style.backgroundImage = `linear-gradient(rgba(255,255,255,0.88), rgba(255,255,255,0.88)), url(${state.backgroundImage})`;
+        body.style.border = `${s.backgroundBorder}px solid rgba(255,255,255,0.6)`;
+      } else {
+        body.style.backgroundImage = 'none';
+        body.style.border = 'none';
+      }
+      watermark.textContent = s.watermarkText;
+      watermark.classList.toggle('hidden', !s.watermark);
+      if (state.customFont) {
+        card.style.fontFamily = `'${state.customFont.family}', 'Inter', sans-serif`;
+      } else {
+        card.style.fontFamily = 'Inter, sans-serif';
+      }
+
+      const activeTheme = state.themes.find((t) => t.id === state.currentThemeId);
+      if (!activeTheme) {
+        body.innerHTML = '<p class="text-center text-sm text-slate-500">Select a theme from your library to preview.</p>';
+        return;
+      }
+      document.getElementById('setting-subtitle').placeholder = activeTheme.name;
+      if (!s.subtitle) {
+        state.settings.subtitle = activeTheme.name;
+        document.getElementById('setting-subtitle').value = state.settings.subtitle;
+      }
+
+      let items = [];
+      if (state.gameType === 'this-or-that') {
+        items = [...(activeTheme.pairs || [])];
+      } else {
+        items = [...(activeTheme.prompts || [])];
+      }
+      const limit = s.itemsPerSheet;
+      if (items.length < limit) {
+        body.innerHTML = `<div class="text-center text-sm text-amber-600 bg-amber-100/80 border border-amber-200 rounded-xl px-4 py-3 mb-3">Not enough items to fill this sheet. Add more or reduce the items per sheet.</div>`;
+      }
+      const shuffled = shuffle(items).slice(0, Math.min(limit, items.length));
+      const container = document.createElement('div');
+      container.className = s.columns === 2 ? 'grid md:grid-cols-2 gap-6' : 'grid gap-4';
+      shuffled.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = 'bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-col gap-2 shadow-sm';
+        row.style.marginBottom = `${s.spacing / 4}px`;
+        if (state.gameType === 'this-or-that') {
+          const top = document.createElement('div');
+          top.className = 'flex items-center justify-between text-sm font-semibold text-slate-700';
+          const left = document.createElement('span');
+          left.textContent = item.left;
+          const right = document.createElement('span');
+          right.textContent = item.right;
+          const divider = document.createElement('div');
+          divider.className = 'flex-1 mx-3 border-t border-slate-200 relative';
+          if (s.dividerStyle === 'dotted') {
+            divider.style.borderStyle = 'dotted';
+          }
+          if (s.dividerStyle === 'none') {
+            divider.style.border = 'none';
+          }
+          if (s.dividerIcon !== 'none' && s.dividerStyle !== 'none') {
+            const icon = document.createElement('span');
+            icon.className = 'absolute -top-3 left-1/2 -translate-x-1/2 text-slate-400 text-sm bg-white px-1';
+            icon.textContent = s.dividerIcon === 'heart' ? '♥' : '★';
+            divider.appendChild(icon);
+          }
+          const leftWrap = document.createElement('div');
+          const rightWrap = document.createElement('div');
+          leftWrap.className = 'flex items-center gap-2';
+          rightWrap.className = 'flex items-center gap-2';
+          if (s.checkboxStyle !== 'none') {
+            leftWrap.innerHTML = `<span class="text-lg">${s.checkboxStyle === 'circle' ? '○' : '□'}</span>`;
+            rightWrap.innerHTML = `<span class="text-lg">${s.checkboxStyle === 'circle' ? '○' : '□'}</span>`;
+          }
+          leftWrap.appendChild(left);
+          rightWrap.appendChild(right);
+          top.appendChild(leftWrap);
+          top.appendChild(divider);
+          top.appendChild(rightWrap);
+          row.appendChild(top);
+        } else {
+          const text = document.createElement('div');
+          text.className = 'text-sm text-slate-700';
+          const numbering = s.numbering ? `${index + 1}. ` : '';
+          if (s.wyrConnector && item.includes('|')) {
+            const [partA, partB] = item.split('|').map((p) => p.trim());
+            text.innerHTML = `${numbering}Would you rather <span class="font-semibold">${partA}</span> — or — <span class="font-semibold">${partB}</span>?`;
+          } else {
+            text.textContent = `${numbering}${item}`;
+          }
+          row.appendChild(text);
+          if (s.wyrCheckbox) {
+            const checkbox = document.createElement('div');
+            checkbox.className = 'self-end text-lg text-slate-400';
+            checkbox.textContent = '□';
+            row.appendChild(checkbox);
+          }
+        }
+        container.appendChild(row);
+      });
+      body.innerHTML = '';
+      body.appendChild(container);
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function transformCase(text, mode) {
+      if (!text) return '';
+      if (mode === 'upper') return text.toUpperCase();
+      if (mode === 'lower') return text.toLowerCase();
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function renderLibrary() {
+      const list = document.getElementById('library-list');
+      const empty = document.getElementById('library-empty');
+      const term = document.getElementById('library-search').value.toLowerCase();
+      const sorted = [...state.themes].sort((a, b) => a.name.localeCompare(b.name));
+      const filtered = sorted.filter((theme) => {
+        const haystack = [theme.name, theme.type, theme.category, theme.audience].join(' ').toLowerCase();
+        return haystack.includes(term);
+      });
+      list.innerHTML = '';
+      if (!filtered.length) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      filtered.forEach((theme) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-slate-200 p-4 bg-slate-50 flex flex-col gap-3';
+        card.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-base font-semibold text-slate-900">${theme.name}</h3>
+              <p class="text-xs text-slate-500 mt-1">${theme.category || 'Uncategorized'} · ${theme.audience || 'General'}</p>
+            </div>
+            <span class="text-xs font-semibold px-2 py-1 rounded-full ${
+              theme.type === 'this-or-that' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'
+            }">${theme.type === 'this-or-that' ? 'This or That' : 'Would You Rather'}</span>
+          </div>
+          <div class="text-xs text-slate-500">${
+            theme.type === 'this-or-that' ? `${theme.pairs.length} pairs` : `${theme.prompts.length} prompts`
+          }</div>
+          <div class="flex flex-wrap gap-2">
+            <button data-action="use" data-id="${theme.id}" class="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold">Use</button>
+            <button data-action="edit" data-id="${theme.id}" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">Edit</button>
+            <button data-action="delete" data-id="${theme.id}" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-semibold">Delete</button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function loadTheme(themeId) {
+      const theme = state.themes.find((t) => t.id === themeId);
+      if (!theme) return;
+      state.currentThemeId = themeId;
+      state.gameType = theme.type;
+      document.getElementById('manual-type').value = theme.type;
+      state.settings.subtitle = theme.name;
+      if (state.gameType === 'this-or-that' && !state.settings.title.toLowerCase().includes('this')) {
+        state.settings.title = 'This or That';
+      }
+      if (state.gameType === 'would-you-rather' && !state.settings.title.toLowerCase().includes('would')) {
+        state.settings.title = 'Would You Rather';
+      }
+      applyGameType(state.gameType);
+      renderPreview();
+      showToast(`Loaded ${theme.name} into the preview.`, 'success');
+    }
+
+    function handleLibraryAction(e) {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if (action === 'use') {
+        loadTheme(id);
+      } else if (action === 'edit') {
+        startEditingTheme(id);
+      } else if (action === 'delete') {
+        confirmDeleteTheme(id);
+      }
+    }
+
+    function startEditingTheme(id) {
+      const theme = state.themes.find((t) => t.id === id);
+      if (!theme) return;
+      state.editingThemeId = id;
+      document.getElementById('manual-type').value = theme.type;
+      document.getElementById('manual-name').value = theme.name;
+      document.getElementById('manual-audience').value = theme.audience || '';
+      document.getElementById('manual-category').value = theme.category || '';
+      document.getElementById('manual-notes').value = theme.notes || '';
+      if (theme.type === 'this-or-that') {
+        document.getElementById('manual-pairs').value = (theme.pairs || []).map((p) => `${p.left} | ${p.right}`).join('\n');
+        document.querySelector('#manual-form [data-mode="this-or-that"]').classList.remove('hidden');
+        document.querySelector('#manual-form [data-mode="would-you-rather"]').classList.add('hidden');
+      } else {
+        document.getElementById('manual-prompts').value = (theme.prompts || []).join('\n');
+        document.querySelector('#manual-form [data-mode="would-you-rather"]').classList.remove('hidden');
+        document.querySelector('#manual-form [data-mode="this-or-that"]').classList.add('hidden');
+      }
+      document.getElementById('manual-submit').textContent = 'Update Theme';
+      document.getElementById('manual-cancel').classList.remove('hidden');
+      showToast(`Editing ${theme.name}.`, 'info');
+    }
+
+    function confirmDeleteTheme(id) {
+      const theme = state.themes.find((t) => t.id === id);
+      if (!theme) return;
+      showModal('Delete Theme', `<p>Are you sure you want to delete <strong>${theme.name}</strong>? This action cannot be undone.</p>`);
+      document.getElementById('modal-ok').onclick = () => {
+        state.themes = state.themes.filter((t) => t.id !== id);
+        if (state.currentThemeId === id) state.currentThemeId = null;
+        renderLibrary();
+        renderPreview();
+        saveState();
+        closeModal();
+        showToast('Theme deleted.', 'success');
+      };
+    }
+
+    function parsePairs(text) {
+      return text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [left, right] = line.split('|').map((part) => part.trim());
+          if (!left || !right) return null;
+          return { left, right };
+        })
+        .filter(Boolean);
+    }
+
+    function parsePrompts(text) {
+      return text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+    }
+
+    function resetManualForm() {
+      document.getElementById('manual-form').reset();
+      document.getElementById('manual-submit').textContent = 'Add Theme';
+      document.getElementById('manual-cancel').classList.add('hidden');
+      document.getElementById('manual-pairs').value = '';
+      document.getElementById('manual-prompts').value = '';
+      state.editingThemeId = null;
+    }
+
+    function handleManualSubmit(e) {
+      e.preventDefault();
+      const type = document.getElementById('manual-type').value;
+      const name = document.getElementById('manual-name').value.trim();
+      if (!name) {
+        showToast('Theme name is required.', 'error');
+        return;
+      }
+      const audience = document.getElementById('manual-audience').value.trim();
+      const category = document.getElementById('manual-category').value.trim();
+      const notes = document.getElementById('manual-notes').value.trim();
+      const pairs = parsePairs(document.getElementById('manual-pairs').value);
+      const prompts = parsePrompts(document.getElementById('manual-prompts').value);
+      let valid = true;
+      if (type === 'this-or-that') {
+        if (pairs.length < 10) {
+          showToast('This or That requires at least 10 pairs.', 'error');
+          valid = false;
+        }
+      } else {
+        if (prompts.length < 10) {
+          showToast('Would You Rather requires at least 10 prompts.', 'error');
+          valid = false;
+        }
+      }
+      if (!valid) return;
+      const themeData = {
+        id: state.editingThemeId || uuid(),
+        type,
+        name,
+        audience,
+        category,
+        notes,
+        pairs: type === 'this-or-that' ? pairs : [],
+        prompts: type === 'would-you-rather' ? prompts : [],
+      };
+      if (state.editingThemeId) {
+        const idx = state.themes.findIndex((t) => t.id === state.editingThemeId);
+        if (idx >= 0) state.themes[idx] = themeData;
+        showToast('Theme updated.', 'success');
+      } else {
+        state.themes.push(themeData);
+        showToast('Theme added to library.', 'success');
+      }
+      resetManualForm();
+      renderLibrary();
+      saveState();
+    }
+
+    function renderPresets() {
+      const list = document.getElementById('preset-list');
+      list.innerHTML = '';
+      if (!state.presets.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500">No presets yet.</p>';
+        return;
+      }
+      state.presets.forEach((preset) => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl text-xs';
+        item.innerHTML = `
+          <div>
+            <div class="font-semibold text-slate-700">${preset.name}</div>
+            <div class="text-[11px] text-slate-500">${preset.settings.gameType === 'this-or-that' ? 'This or That' : 'Would You Rather'}</div>
+          </div>
+          <div class="flex gap-2">
+            <button class="text-brand font-semibold" data-action="load" data-id="${preset.id}">Load</button>
+            <button class="text-red-500" data-action="remove" data-id="${preset.id}">✕</button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function handlePresetAction(e) {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if (action === 'load') {
+        const preset = state.presets.find((p) => p.id === id);
+        if (!preset) return;
+        Object.assign(state.settings, preset.settings);
+        applyGameType(preset.settings.gameType);
+        renderPreview();
+        showToast(`Loaded preset: ${preset.name}`, 'success');
+      } else if (action === 'remove') {
+        state.presets = state.presets.filter((p) => p.id !== id);
+        renderPresets();
+        saveState();
+        showToast('Preset removed.', 'success');
+      }
+    }
+    async function handlePresetSave() {
+      const name = document.getElementById('preset-name').value.trim();
+      if (!name) {
+        showToast('Preset name is required.', 'error');
+        return;
+      }
+      const preset = {
+        id: uuid(),
+        name,
+        settings: { ...state.settings, gameType: state.gameType },
+      };
+      state.presets.push(preset);
+      document.getElementById('preset-name').value = '';
+      renderPresets();
+      saveState();
+      showToast('Preset saved.', 'success');
+    }
+
+    function handlePresetClear() {
+      state.presets = [];
+      renderPresets();
+      saveState();
+      showToast('All presets cleared.', 'success');
+    }
+
+    function handlePresetDeleteCurrent() {
+      const name = document.getElementById('preset-name').value.trim();
+      if (!name) {
+        showToast('Provide the preset name to delete.', 'error');
+        return;
+      }
+      const initialLength = state.presets.length;
+      state.presets = state.presets.filter((p) => p.name !== name);
+      renderPresets();
+      saveState();
+      if (state.presets.length < initialLength) showToast('Preset deleted.', 'success');
+      else showToast('Preset not found.', 'error');
+    }
+
+    function requireItemsForExport() {
+      const items = getCurrentItems();
+      const needed = state.settings.itemsPerSheet;
+      if (items.length < needed) {
+        showToast(`Need at least ${needed} items to generate.`, 'error');
+        return false;
+      }
+      return true;
+    }
+
+    function getPdfDimensions() {
+      const paper = state.settings.paper === 'a4' ? [210, 297] : [215.9, 279.4];
+      return { width: paper[0], height: paper[1] };
+    }
+
+    function chunkItems(items, perSheet) {
+      const chunks = [];
+      for (let i = 0; i < items.length; i += perSheet) {
+        chunks.push(items.slice(i, i + perSheet));
+      }
+      return chunks;
+    }
+
+    function getItemsForSheets() {
+      const items = getCurrentItems();
+      const shuffled = shuffle(items);
+      const perSheet = state.settings.itemsPerSheet;
+      return chunkItems(shuffled, perSheet);
+    }
+
+    function applyFontToDoc(doc) {
+      if (!state.customFont) return;
+      const { name, data, format, family } = state.customFont;
+      const fontFile = `${name}.${format}`;
+      if (!doc.getFontList()[family]) {
+        doc.addFileToVFS(fontFile, data);
+        doc.addFont(fontFile, family, 'normal');
+        doc.setFont(family);
+      }
+    }
+
+    function drawHeader(doc, width, headerHeight) {
+      const s = state.settings;
+      doc.setFillColor(s.color);
+      doc.rect(0, 0, width, headerHeight, 'F');
+      doc.setTextColor(255, 255, 255);
+      const title = transformCase(s.title, s.titleCase);
+      const titleSize = 24 * (s.titleScale / 100);
+      const subtitleSize = 12 * (s.subtitleScale / 100);
+      doc.setFontSize(titleSize);
+      if (state.customFont) applyFontToDoc(doc);
+      doc.setFont(undefined, `${s.titleBold ? 'bold' : 'normal'}${s.titleItalic ? 'italic' : ''}`.trim() || 'normal');
+      doc.text(title, width / 2, headerHeight / 2 - 5, { align: 'center' });
+      doc.setFontSize(subtitleSize);
+      doc.setFont(undefined, 'normal');
+      doc.text(s.subtitle || '', width / 2, headerHeight / 2 + 12, { align: 'center' });
+    }
+
+    function drawFooter(doc, width, height, footerText) {
+      doc.setFontSize(10);
+      doc.setTextColor(100, 116, 139);
+      doc.textWithLink(footerText, width / 2, height - 15, { align: 'center', url: 'https://deedigitalstudio.com' });
+    }
+
+    function drawWatermark(doc, width, height) {
+      if (!state.settings.watermark) return;
+      doc.saveGraphicsState();
+      doc.setTextColor(148, 163, 184, 0.2);
+      doc.setFontSize(48);
+      doc.text(state.settings.watermarkText, width / 2, height / 2, { angle: 330, align: 'center' });
+      doc.restoreGraphicsState();
+    }
+
+    function drawItems(doc, x, y, width, lineHeight, items) {
+      const s = state.settings;
+      const columnCount = s.columns;
+      const columnWidth = (width - 40) / columnCount;
+      const numbering = s.numbering;
+      const startX = x + 20;
+      let currentY = y;
+      let currentColumn = 0;
+      const columnHeights = Array(columnCount).fill(y);
+
+      const drawThisOrThatRow = (item, index, columnX, columnY) => {
+        const checkbox = s.checkboxStyle === 'circle' ? '○' : s.checkboxStyle === 'square' ? '□' : '';
+        doc.setFontSize(11);
+        doc.setTextColor(30, 41, 59);
+        let rowTextLeft = checkbox ? `${checkbox} ${item.left}` : item.left;
+        let rowTextRight = checkbox ? `${item.right} ${checkbox}` : item.right;
+        const leftX = columnX + 4;
+        const rightX = columnX + columnWidth - 4;
+        if (numbering) {
+          doc.text(`${index + 1}.`, columnX - 4, columnY + 4);
+        }
+        doc.text(rowTextLeft, leftX, columnY + 4, { baseline: 'middle' });
+        doc.text(rowTextRight, rightX, columnY + 4, { baseline: 'middle', align: 'right' });
+        if (s.dividerStyle !== 'none') {
+          doc.setDrawColor(148, 163, 184);
+          doc.setLineWidth(s.dividerStyle === 'dotted' ? 0.4 : 0.6);
+          if (s.dividerStyle === 'dotted') doc.setLineDashPattern([1, 2], 0);
+          else doc.setLineDashPattern([], 0);
+          doc.line(columnX + 25, columnY + 4, columnX + columnWidth - 25, columnY + 4);
+          if (s.dividerIcon !== 'none') {
+            doc.setTextColor(148, 163, 184);
+            const icon = s.dividerIcon === 'heart' ? '♥' : '★';
+            doc.text(icon, columnX + columnWidth / 2, columnY + 4, { align: 'center', baseline: 'middle' });
+          }
+        }
+      };
+
+      const drawWouldYouRatherRow = (item, index, columnX, columnY) => {
+        doc.setTextColor(30, 41, 59);
+        doc.setFontSize(11);
+        let text = item;
+        if (s.wyrConnector && item.includes('|')) {
+          const [a, b] = item.split('|').map((p) => p.trim());
+          text = `Would you rather ${a} — or — ${b}?`;
+        }
+        const numbered = numbering ? `${index + 1}. ${text}` : text;
+        const lines = doc.splitTextToSize(numbered, columnWidth - 10);
+        doc.text(lines, columnX + 4, columnY + 4, { baseline: 'top' });
+        if (s.wyrCheckbox) {
+          doc.text('□', columnX + columnWidth - 8, columnY + lineHeight - 6, { align: 'center' });
+        }
+      };
+
+      items.forEach((item, index) => {
+        const columnX = startX + currentColumn * columnWidth;
+        const columnY = columnHeights[currentColumn];
+        if (state.gameType === 'this-or-that') {
+          drawThisOrThatRow(item, index, columnX, columnY);
+          columnHeights[currentColumn] += lineHeight;
+        } else {
+          drawWouldYouRatherRow(item, index, columnX, columnY);
+          columnHeights[currentColumn] += lineHeight * 1.1;
+        }
+        currentColumn = (currentColumn + 1) % columnCount;
+      });
+    }
+
+    function createPdf() {
+      const { jsPDF } = window.jspdf;
+      const layout = state.settings.layout;
+      const base = getPdfDimensions();
+      let orientation = 'portrait';
+      if (layout === '2p-landscape') orientation = 'landscape';
+      const doc = new jsPDF({ unit: 'mm', format: state.settings.paper === 'a4' ? 'a4' : 'letter', orientation });
+      applyFontToDoc(doc);
+      const itemsPerSheet = state.settings.itemsPerSheet;
+      const bundles = getItemsForSheets();
+      const requiredSheets = Math.ceil(itemsPerSheet / itemsPerSheet);
+      const copiesPerPage = layout === '1p-portrait' ? 1 : layout === '2p-landscape' ? 2 : 4;
+      const pages = Math.max(1, Math.ceil(bundles.length / copiesPerPage));
+      const headerHeight = Math.max(40, (state.settings.headerHeight / 200) * (orientation === 'landscape' ? base.width : base.height) * 0.35);
+      for (let pageIndex = 0; pageIndex < pages; pageIndex++) {
+        if (pageIndex > 0) doc.addPage();
+        const pageWidth = orientation === 'landscape' ? base.height : base.width;
+        const pageHeight = orientation === 'landscape' ? base.width : base.height;
+        const copyHeight = pageHeight / (layout === '4p-portrait' ? 2 : 1);
+        const copyWidth = pageWidth / (layout === '2p-landscape' ? 2 : layout === '4p-portrait' ? 2 : 1);
+        for (let copyIndex = 0; copyIndex < copiesPerPage; copyIndex++) {
+          const sheetIndex = pageIndex * copiesPerPage + copyIndex;
+          const items = bundles[sheetIndex] || bundles[0] || [];
+          const offsetX = (copyIndex % (layout === '4p-portrait' ? 2 : copiesPerPage === 2 ? 2 : 1)) * copyWidth;
+          const offsetY = layout === '4p-portrait' && copyIndex >= 2 ? copyHeight : 0;
+          doc.saveGraphicsState();
+          doc.rect(offsetX, offsetY, copyWidth, copyHeight);
+          doc.clip();
+          doc.setFillColor(state.settings.color);
+          doc.rect(offsetX, offsetY, copyWidth, headerHeight, 'F');
+          const titleY = offsetY + headerHeight / 2 - 5;
+          doc.setTextColor(255, 255, 255);
+          doc.setFontSize(24 * (state.settings.titleScale / 100));
+          doc.text(transformCase(state.settings.title, state.settings.titleCase), offsetX + copyWidth / 2, titleY, { align: 'center' });
+          doc.setFontSize(12 * (state.settings.subtitleScale / 100));
+          doc.text(state.settings.subtitle || '', offsetX + copyWidth / 2, offsetY + headerHeight / 2 + 12, { align: 'center' });
+          drawWatermark(doc, copyWidth, copyHeight);
+          const bodyStartY = offsetY + headerHeight + 12;
+          drawItems(doc, offsetX, bodyStartY, copyWidth, 14 + state.settings.spacing / 5, items);
+          drawFooter(doc, offsetX + copyWidth, offsetY + copyHeight, state.settings.footer);
+          doc.restoreGraphicsState();
+        }
+        if (copiesPerPage > 1) {
+          doc.setDrawColor(148, 163, 184);
+          doc.setLineWidth(0.2);
+          if (copiesPerPage === 2) {
+            doc.line(pageWidth / 2, 5, pageWidth / 2, pageHeight - 5);
+          } else if (copiesPerPage === 4) {
+            doc.line(pageWidth / 2, 5, pageWidth / 2, pageHeight - 5);
+            doc.line(5, pageHeight / 2, pageWidth - 5, pageHeight / 2);
+          }
+        }
+      }
+      return doc;
+    }
+
+    function previewPdf() {
+      if (!requireItemsForExport()) return;
+      const doc = createPdf();
+      window.open(doc.output('bloburl'), '_blank');
+    }
+
+    function downloadPdf() {
+      if (!requireItemsForExport()) return;
+      const doc = createPdf();
+      const theme = state.themes.find((t) => t.id === state.currentThemeId);
+      const name = theme ? theme.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() : 'choice-game';
+      doc.save(`${name}-${state.gameType}.pdf`);
+    }
+
+    function handleExportLibrary() {
+      const dataStr = JSON.stringify(state.themes, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'choice-games-library.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Library exported.', 'success');
+    }
+
+    function mergeThemes(newThemes) {
+      newThemes.forEach((theme) => {
+        if (!theme.id) theme.id = uuid();
+        const existing = state.themes.find((t) => t.name === theme.name);
+        if (existing) {
+          theme.name = `${theme.name} (${uuid().slice(0, 4)})`;
+        }
+        state.themes.push(theme);
+      });
+      renderLibrary();
+      saveState();
+      showToast('Imported themes added to library.', 'success');
+    }
+
+    function parseCsv(text, type) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
+      const hasHeader = headers.includes('left') || headers.includes('prompt');
+      const rows = hasHeader ? lines.slice(1) : lines;
+      if (type === 'this-or-that') {
+        return rows
+          .map((line) => {
+            const [left, right] = line.split(',').map((v) => v.trim());
+            if (!left || !right) return null;
+            return { left, right };
+          })
+          .filter(Boolean);
+      }
+      return rows.map((line) => line.replace(/^\"|\"$/g, '').trim()).filter(Boolean);
+    }
+
+    function parseTxt(text, type) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (type === 'this-or-that') {
+        return lines
+          .map((line) => {
+            const [left, right] = line.split('|').map((v) => v.trim());
+            if (!left || !right) return null;
+            return { left, right };
+          })
+          .filter(Boolean);
+      }
+      return lines;
+    }
+
+    function validateTheme(theme) {
+      if (!theme.name || !theme.type) return false;
+      if (theme.type === 'this-or-that' && (!theme.pairs || theme.pairs.length < 10)) return false;
+      if (theme.type === 'would-you-rather' && (!theme.prompts || theme.prompts.length < 10)) return false;
+      return true;
+    }
+
+    async function handleImportFile(file) {
+      const text = await file.text();
+      let importThemes = [];
+      try {
+        if (file.name.endsWith('.json')) {
+          const json = JSON.parse(text);
+          importThemes = Array.isArray(json) ? json : [json];
+        } else if (file.name.endsWith('.csv')) {
+          const content = parseCsv(text, state.gameType);
+          importThemes.push({
+            id: uuid(),
+            type: state.gameType,
+            name: `${state.gameType === 'this-or-that' ? 'This or That' : 'Would You Rather'} Import ${new Date().toLocaleDateString()}`,
+            audience: '',
+            category: '',
+            notes: '',
+            pairs: state.gameType === 'this-or-that' ? content : [],
+            prompts: state.gameType === 'would-you-rather' ? content : [],
+          });
+        } else if (file.name.endsWith('.txt')) {
+          const content = parseTxt(text, state.gameType);
+          importThemes.push({
+            id: uuid(),
+            type: state.gameType,
+            name: `${state.gameType === 'this-or-that' ? 'This or That' : 'Would You Rather'} Import ${new Date().toLocaleDateString()}`,
+            audience: '',
+            category: '',
+            notes: '',
+            pairs: state.gameType === 'this-or-that' ? content : [],
+            prompts: state.gameType === 'would-you-rather' ? content : [],
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to parse import file.', 'error');
+        return;
+      }
+      importThemes = importThemes.filter((theme) => validateTheme(theme));
+      if (!importThemes.length) {
+        showToast('No valid themes in the file.', 'error');
+        return;
+      }
+      mergeThemes(importThemes);
+      document.getElementById('import-status').textContent = `${importThemes.length} theme(s) imported.`;
+    }
+
+    async function handleAiGenerate() {
+      const apiKey = localStorage.getItem(storageKeys.apiKey);
+      if (!apiKey) {
+        showModal('API Key Required', '<p>Enter an API key to enable AI generation. The key is stored locally and never shared.</p>');
+        return;
+      }
+      const type = document.getElementById('ai-type').value;
+      const theme = document.getElementById('ai-theme').value.trim();
+      if (!theme) {
+        showToast('Provide a theme for AI generation.', 'error');
+        return;
+      }
+      showModal('Generating…', '<p class="text-sm text-slate-600">Contacting the AI service. This may take a few seconds.</p>');
+      try {
+        const payload = {
+          model: 'gpt-4o-mini',
+          messages: [
+            {
+              role: 'system',
+              content: 'You generate structured JSON for printable party games. Return valid JSON only.'
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                type,
+                audience: document.getElementById('ai-audience').value,
+                theme,
+                variant: document.getElementById('ai-variant').value,
+                tone: document.getElementById('ai-tone').value,
+                required: type === 'this-or-that' ? 'Return {"pairs":[{"left":"","right":""}]}' : 'Return {"prompts":["Would you rather …"]}'
+              }),
+            },
+          ],
+          temperature: 0.7,
+        };
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) throw new Error('API error');
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content || '';
+        const jsonStart = content.indexOf('{');
+        const jsonEnd = content.lastIndexOf('}');
+        let parsed = null;
+        if (jsonStart !== -1 && jsonEnd !== -1) {
+          parsed = JSON.parse(content.slice(jsonStart, jsonEnd + 1));
+        }
+        if (!parsed) throw new Error('Invalid AI response');
+        if (type === 'this-or-that' && Array.isArray(parsed.pairs)) {
+          document.getElementById('manual-type').value = 'this-or-that';
+          document.getElementById('manual-pairs').value = parsed.pairs.map((pair) => `${pair.left} | ${pair.right}`).join('\n');
+          applyGameType('this-or-that');
+        }
+        if (type === 'would-you-rather' && Array.isArray(parsed.prompts)) {
+          document.getElementById('manual-type').value = 'would-you-rather';
+          document.getElementById('manual-prompts').value = parsed.prompts.join('\n');
+          applyGameType('would-you-rather');
+        }
+        document.getElementById('manual-name').value = `${theme} – AI Draft`;
+        closeModal();
+        showToast('AI draft loaded into Manual Entry.', 'success');
+      } catch (err) {
+        console.error(err);
+        closeModal();
+        showToast('AI generation failed.', 'error');
+      }
+    }
+
+    function handleManualFillDemo() {
+      const theme = state.themes.find((t) => t.type === state.gameType);
+      if (!theme) return;
+      if (state.gameType === 'this-or-that') {
+        document.getElementById('manual-pairs').value = theme.pairs.map((p) => `${p.left} | ${p.right}`).join('\n');
+      } else {
+        document.getElementById('manual-prompts').value = theme.prompts.join('\n');
+      }
+      document.getElementById('manual-name').value = `${theme.name} – Copy`;
+      document.getElementById('manual-audience').value = theme.audience || '';
+      document.getElementById('manual-category').value = theme.category || '';
+      showToast('Demo content copied for editing.', 'success');
+    }
+
+    function handleCheckboxStyle(e) {
+      const style = e.target.dataset.style;
+      if (!style) return;
+      state.settings.checkboxStyle = style;
+      refreshSettingsUI();
+      renderPreview();
+      saveState();
+    }
+
+    function handleDividerStyle(e) {
+      const divider = e.target.dataset.divider;
+      if (!divider) return;
+      state.settings.dividerStyle = divider;
+      refreshSettingsUI();
+      renderPreview();
+      saveState();
+    }
+
+    function handleSettingChange() {
+      state.settings.title = document.getElementById('setting-title').value;
+      state.settings.subtitle = document.getElementById('setting-subtitle').value;
+      state.settings.footer = document.getElementById('setting-footer').value;
+      state.settings.titleCase = document.getElementById('setting-title-case').value;
+      state.settings.titleBold = document.getElementById('setting-title-bold').checked;
+      state.settings.titleItalic = document.getElementById('setting-title-italic').checked;
+      state.settings.letterSpacing = parseInt(document.getElementById('setting-letter-spacing').value, 10);
+      state.settings.headerHeight = parseInt(document.getElementById('setting-header-height').value, 10);
+      state.settings.titleScale = parseInt(document.getElementById('setting-title-scale').value, 10);
+      state.settings.subtitleScale = parseInt(document.getElementById('setting-subtitle-scale').value, 10);
+      state.settings.itemsPerSheet = parseInt(document.getElementById('setting-items').value, 10);
+      document.getElementById('setting-items-value').textContent = `${state.settings.itemsPerSheet} per sheet`;
+      state.settings.numbering = document.getElementById('setting-numbering').checked;
+      state.settings.dividerIcon = document.getElementById('setting-divider-icon').value;
+      state.settings.columns = parseInt(document.getElementById('setting-columns').value, 10);
+      state.settings.spacing = parseInt(document.getElementById('setting-spacing').value, 10);
+      state.settings.watermark = document.getElementById('setting-watermark').checked;
+      state.settings.watermarkText = document.getElementById('setting-watermark-text').value;
+      state.settings.paper = document.getElementById('setting-paper').value;
+      state.settings.layout = document.getElementById('setting-layout').value;
+      state.settings.wyrCheckbox = document.getElementById('setting-wyr-checkbox').checked;
+      state.settings.wyrConnector = document.getElementById('setting-wyr-connector').checked;
+      state.settings.backgroundBorder = parseInt(document.getElementById('background-border').value, 10);
+      state.settings.color = document.getElementById('setting-color-custom').value;
+      refreshSettingsUI();
+      renderPreview();
+      saveState();
+    }
+
+    function handleCustomFontUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const data = e.target.result.split(',')[1];
+        const format = file.name.split('.').pop();
+        const family = file.name.replace(/\.[^.]+$/, '');
+        state.customFont = {
+          name: file.name.replace(/\.[^.]+$/, ''),
+          family,
+          format,
+          data,
+        };
+        updateCustomFontStatus();
+        renderPreview();
+        saveState();
+        showToast('Custom font loaded.', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeCustomFont() {
+      state.customFont = null;
+      updateCustomFontStatus();
+      renderPreview();
+      saveState();
+      showToast('Custom font removed.', 'success');
+    }
+
+    function handleBackgroundUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        state.backgroundImage = e.target.result;
+        updateBackgroundControls();
+        renderPreview();
+        saveState();
+        showToast('Background image applied.', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeBackground() {
+      state.backgroundImage = null;
+      updateBackgroundControls();
+      renderPreview();
+      saveState();
+      showToast('Background removed.', 'success');
+    }
+
+    function initApiKey() {
+      const apiKeyInput = document.getElementById('api-key-input');
+      const storedKey = localStorage.getItem(storageKeys.apiKey);
+      if (storedKey) apiKeyInput.value = storedKey;
+      apiKeyInput.addEventListener('change', () => {
+        localStorage.setItem(storageKeys.apiKey, apiKeyInput.value.trim());
+        showToast('API key saved locally.', 'success');
+      });
+      document.getElementById('clear-api-key').addEventListener('click', () => {
+        apiKeyInput.value = '';
+        localStorage.removeItem(storageKeys.apiKey);
+        showToast('API key cleared.', 'success');
+      });
+    }
+
+    function setupImportDropzone() {
+      const dropzone = document.getElementById('import-dropzone');
+      const input = document.getElementById('import-input');
+      dropzone.addEventListener('click', () => input.click());
+      input.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) handleImportFile(file);
+        input.value = '';
+      });
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('border-brand');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-brand'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-brand');
+        const file = e.dataTransfer.files?.[0];
+        if (file) handleImportFile(file);
+      });
+    }
+
+    function bindEvents() {
+      document.getElementById('manual-form').addEventListener('submit', handleManualSubmit);
+      document.getElementById('manual-cancel').addEventListener('click', resetManualForm);
+      document.getElementById('manual-type').addEventListener('change', (e) => applyGameType(e.target.value));
+      document.getElementById('manual-fill-demo').addEventListener('click', handleManualFillDemo);
+      document.getElementById('library-search').addEventListener('input', renderLibrary);
+      document.getElementById('library-list').addEventListener('click', handleLibraryAction);
+      document.getElementById('preset-save').addEventListener('click', (e) => {
+        e.preventDefault();
+        handlePresetSave();
+      });
+      document.getElementById('preset-clear').addEventListener('click', (e) => {
+        e.preventDefault();
+        handlePresetClear();
+      });
+      document.getElementById('preset-delete-current').addEventListener('click', (e) => {
+        e.preventDefault();
+        handlePresetDeleteCurrent();
+      });
+      document.getElementById('preset-list').addEventListener('click', handlePresetAction);
+      document.getElementById('btn-preview-pdf').addEventListener('click', (e) => {
+        e.preventDefault();
+        previewPdf();
+      });
+      document.getElementById('btn-download-pdf').addEventListener('click', (e) => {
+        e.preventDefault();
+        downloadPdf();
+      });
+      document.getElementById('export-library').addEventListener('click', handleExportLibrary);
+      document.getElementById('ai-generate').addEventListener('click', handleAiGenerate);
+      document.getElementById('setting-title').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-subtitle').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-footer').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-title-case').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-title-bold').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-title-italic').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-letter-spacing').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-header-height').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-title-scale').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-subtitle-scale').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-items').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-numbering').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-divider-icon').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-columns').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-spacing').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-watermark').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-watermark-text').addEventListener('input', handleSettingChange);
+      document.getElementById('setting-paper').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-layout').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-wyr-checkbox').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-wyr-connector').addEventListener('change', handleSettingChange);
+      document.getElementById('setting-color-custom').addEventListener('input', handleSettingChange);
+      document.getElementById('background-border').addEventListener('input', handleSettingChange);
+      document.querySelectorAll('.checkbox-style-btn').forEach((btn) => btn.addEventListener('click', handleCheckboxStyle));
+      document.querySelectorAll('.divider-style-btn').forEach((btn) => btn.addEventListener('click', handleDividerStyle));
+      document.getElementById('custom-font-input').addEventListener('change', handleCustomFontUpload);
+      document.getElementById('custom-font-remove').addEventListener('click', removeCustomFont);
+      document.getElementById('background-input').addEventListener('change', handleBackgroundUpload);
+      document.getElementById('background-remove').addEventListener('click', removeBackground);
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-ok').addEventListener('click', closeModal);
+      document.querySelectorAll('#game-type-tabs button').forEach((btn) => {
+        btn.addEventListener('click', () => applyGameType(btn.dataset.type));
+      });
+    }
+
+    function initialize() {
+      loadState();
+      initApiKey();
+      setupImportDropzone();
+      bindEvents();
+      refreshSettingsUI();
+      renderLibrary();
+      renderPresets();
+      const storedType = state.gameType || 'this-or-that';
+      applyGameType(storedType);
+      if (!state.currentThemeId) {
+        const defaultTheme = state.themes.find((t) => t.type === storedType);
+        if (defaultTheme) loadTheme(defaultTheme.id);
+      }
+      renderPreview();
+    }
+
+    document.addEventListener('DOMContentLoaded', initialize);
+  </script>
+</body>
+</html>
