@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Product Receipt Generator</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <header class="app-header" role="banner">
+    <div class="brand-block">
+      <div class="logo" aria-hidden="true">DL</div>
+      <div>
+        <h1>Digital Link Receipt Studio</h1>
+        <p>Your ready-to-send receipt generator</p>
+      </div>
+    </div>
+    <nav aria-label="Primary">
+      <ul class="nav-actions">
+        <li><a href="#composer" class="skip-link">Skip to composer</a></li>
+        <li><a href="#preview" class="skip-link">Skip to preview</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="layout" id="app">
+    <section id="composer" class="panel" aria-labelledby="composer-title">
+      <h2 id="composer-title">Receipt Composer</h2>
+      <form id="receipt-form" novalidate>
+        <div class="field">
+          <label for="client-name">Client Name</label>
+          <input id="client-name" name="client-name" type="text" maxlength="80" placeholder="e.g. Avery Johnson" autocomplete="name" />
+        </div>
+
+        <div class="field">
+          <label for="product-name">Product Title</label>
+          <input id="product-name" name="product-name" type="text" maxlength="120" placeholder="e.g. Minimalist Canva Template" />
+        </div>
+
+        <div class="field">
+          <label for="delivery-email">Delivery Email</label>
+          <input id="delivery-email" name="delivery-email" type="email" placeholder="hello@example.com" autocomplete="email" />
+        </div>
+
+        <div class="field">
+          <label for="link-url">Download Link</label>
+          <input id="link-url" name="link-url" type="url" placeholder="https://" required aria-required="true" />
+          <small class="helper">Only secure https links are allowed.</small>
+        </div>
+
+        <div class="field">
+          <label for="instruction-preset">Delivery Instructions</label>
+          <select id="instruction-preset" name="instruction-preset">
+            <option value="custom">Write custom instructions</option>
+            <option value="canva" selected>Canva template access guide</option>
+            <option value="notion">Notion template duplication steps</option>
+            <option value="sheets">Google Sheets usage tips</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="custom-instructions">Custom Instructions</label>
+          <textarea id="custom-instructions" name="custom-instructions" rows="6" maxlength="600" placeholder="Add personalised delivery notes or keep empty to use preset."></textarea>
+        </div>
+
+        <fieldset class="field">
+          <legend>Accent Color</legend>
+          <div class="color-group">
+            <label><input type="radio" name="accent" value="blush" checked /> Blush</label>
+            <label><input type="radio" name="accent" value="sage" /> Sage</label>
+            <label><input type="radio" name="accent" value="midnight" /> Midnight</label>
+            <label><input type="radio" name="accent" value="citrus" /> Citrus</label>
+          </div>
+        </fieldset>
+
+        <div class="field field--actions">
+          <button type="button" id="reset-btn" class="secondary">Reset</button>
+          <button type="submit" class="primary">Update Preview</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="preview" class="panel" aria-labelledby="preview-title">
+      <h2 id="preview-title">Live Preview</h2>
+      <div class="receipt-wrapper" id="receipt-wrapper">
+        <article class="receipt" id="receipt" role="document" aria-label="Receipt preview">
+          <header class="receipt__header">
+            <div>
+              <p class="receipt__eyebrow">Digital Product Receipt</p>
+              <h3 class="receipt__title" data-bind="product">Minimalist Canva Template</h3>
+            </div>
+            <div class="receipt__logo" aria-hidden="true">DL</div>
+          </header>
+
+          <section class="receipt__body">
+            <p class="receipt__greeting" data-bind="client">Hello Creative Partner,</p>
+            <p>Thank you for your purchase! Your digital product is ready for download. Follow the steps below to access your files.</p>
+
+            <div class="instructions" id="instruction-list">
+              <h4>Download Instructions</h4>
+              <ol class="instruction-list">
+                <li data-preset="canva">Click the download button below to open the Canva template.</li>
+                <li data-preset="canva">Make sure you are logged into your Canva account.</li>
+                <li data-preset="canva">Select “Use template” to duplicate it into your Canva projects.</li>
+              </ol>
+            </div>
+          </section>
+
+          <footer class="receipt__footer">
+            <a class="receipt__button" id="receipt-link" href="#" role="button" aria-label="Download digital product link">Download your template</a>
+            <div class="receipt__meta">
+              <p data-bind="email">Delivery to: you@example.com</p>
+              <p>Need help? Reply directly to this email.</p>
+            </div>
+          </footer>
+        </article>
+      </div>
+
+      <div class="export-toolbar" aria-label="Export options">
+        <button type="button" data-export="pdf" class="primary">Export as PDF</button>
+        <button type="button" data-export="png">Export PNG</button>
+        <button type="button" data-export="jpg">Export JPG</button>
+        <button type="button" data-export="svg">Export SVG</button>
+        <button type="button" data-export="webp">Export WebP</button>
+        <button type="button" data-export="html" class="secondary">Download HTML</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer" role="contentinfo">
+    <p>&copy; <span id="year"></span> Digital Link Studio. Designed for polished client delivery.</p>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js" integrity="sha512-Jgs98wyptFVMhQMcTTEH11B5bCyM6CcFWXwalFf9R1/nDWksYKtNP9JkIhKgMGtS02lwn44WjFi2QX/SD14Keg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-6x9b+o0ItfrbaAwDkK0saD3QH7aGDv7Kkp3BO6tjgvXYBdUj3DDwlh+YejFoZEAuxG0mp+sRtkA3R+xN3s0PpQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="script.js" defer></script>
+</body>
+</html>
